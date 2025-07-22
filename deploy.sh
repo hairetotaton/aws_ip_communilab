@@ -31,11 +31,11 @@ fi
 
 # Stop existing containers
 echo "🛑 Stopping existing containers..."
-docker-compose down
+docker-compose -f docker-compose.prod.yml down
 
 # Build and start containers
 echo "🔨 Building and starting containers..."
-docker-compose up -d --build
+docker-compose -f docker-compose.prod.yml up -d --build
 
 # Wait for services to be ready
 echo "⏳ Waiting for services to start..."
@@ -43,19 +43,19 @@ sleep 10
 
 # Check service status
 echo "📊 Checking service status..."
-docker-compose ps
+docker-compose -f docker-compose.prod.yml ps
 
 # Display service URLs
 echo ""
 echo "✅ Deployment completed!"
 echo ""
 echo "🌐 Service URLs:"
-echo "   Frontend: http://localhost:3000"
+echo "   Frontend: http://localhost (port 80)"
 echo "   Backend API: http://localhost:8000"
 echo "   API Docs: http://localhost:8000/docs"
 echo ""
 echo "📋 Useful commands:"
-echo "   View logs: docker-compose logs -f"
-echo "   Stop services: docker-compose down"
-echo "   Restart services: docker-compose restart"
+echo "   View logs: docker-compose -f docker-compose.prod.yml logs -f"
+echo "   Stop services: docker-compose -f docker-compose.prod.yml down"
+echo "   Restart services: docker-compose -f docker-compose.prod.yml restart"
 echo ""
