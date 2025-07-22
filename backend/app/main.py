@@ -1,137 +1,324 @@
-from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
+from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from typing import Dict, Any, List, Optional
 import uvicorn
 import logging
 import base64
-import uuid
 from datetime import datetime
-import os
-from dotenv import load_dotenv
-from app.models import (
+from contextlib import asynccontextmanager
+
+# Import from organized modules
+from .models import (
     MessageRole, ConversationState, Message, 
     ChatRequest, ChatResponse, ApplicationData, ErrorResponse
 )
-from app.llm_service import LLMService
-from app.image_service import ImageProcessingService
-from app.face_comparison_service import FaceComparisonService
-from app.crew_ai_service import CrewAIService
-from app.orchestrator_agent import OrchestratorAgent
-from app.document_analysis_service import DocumentAnalysisService
-
-# Load environment variables
-load_dotenv()
-
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+from .common import config, i18n, SessionNotFoundException, InvalidFileException
+from .utils import setup_logging, get_logger, async_error_handler, async_time_it
+from .services import (
+    session_manager, state_manager,
+    LLMService, ImageProcessingService, FaceComparisonService,
+    CrewAIService, OrchestratorAgent, DocumentAnalysisService,
+    FileHandlerService
 )
-logger = logging.getLogger(__name__)
 
-app = FastAPI(title="TapTapO Card Application API", version="2.0.0")
+# Setup logging
+setup_logging()
+logger = get_logger(__name__)
 
+# Validate configuration
+config.validate()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan manager"""
+    # Startup
+    logger.info("Starting TapTapO Card Application API")
+    await session_manager.start_cleanup_task()
+    
+    yield
+    
+    # Shutdown
+    logger.info("Shutting down TapTapO Card Application API")
+    await session_manager.stop_cleanup_task()
+
+# Create FastAPI app with configuration
+app = FastAPI(
+    title=config.API_TITLE,
+    version=config.API_VERSION,
+    lifespan=lifespan
+)
+
+# Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=config.CORS_ORIGINS,
+    allow_credentials=config.CORS_ALLOW_CREDENTIALS,
+    allow_methods=config.CORS_ALLOW_METHODS,
+    allow_headers=config.CORS_ALLOW_HEADERS,
 )
 
-sessions: Dict[str, ApplicationData] = {}
-llm_service = LLMService()
-image_service = ImageProcessingService()
-face_comparison_service = FaceComparisonService()
-crew_ai_service = CrewAIService()
-orchestrator = OrchestratorAgent()
-document_analysis_service = DocumentAnalysisService()
+# Initialize services with dependency injection
+def get_llm_service() -> LLMService:
+    return LLMService()
 
-def get_next_state(current_state: ConversationState, session_data: ApplicationData = None) -> ConversationState:
-    # 기본 상태 흐름
-    state_flow = {
-        ConversationState.INITIAL: ConversationState.ID_UPLOAD,
-        ConversationState.ID_UPLOAD: ConversationState.FACE_AUTH,
-        ConversationState.FACE_AUTH: ConversationState.PERSONAL_INFO,
-        ConversationState.PERSONAL_INFO: ConversationState.DOCUMENT_CHOICE,
-        ConversationState.DOCUMENT_CHOICE: ConversationState.BANK_DOCS,  # 기본값
-        ConversationState.BANK_DOCS: ConversationState.INSURANCE_DOCS,
-        ConversationState.INSURANCE_DOCS: ConversationState.COMPLETED,
-    }
-    
-    # 동적 상태 전이 처리
-    if session_data:
-        # DOCUMENT_CHOICE에서 선택에 따라 다음 상태 결정
-        if current_state == ConversationState.DOCUMENT_CHOICE:
-            if session_data.document_choice == "bank":
-                return ConversationState.BANK_DOCS
-            elif session_data.document_choice == "insurance":
-                return ConversationState.INSURANCE_DOCS
-        
-        # BANK_DOCS에서 조건 충족 여부에 따라 다음 상태 결정
-        elif current_state == ConversationState.BANK_DOCS:
-            if session_data.bank_meets_criteria:
-                return ConversationState.COMPLETED
-            else:
-                return ConversationState.INSURANCE_DOCS
-        
-        # INSURANCE_DOCS에서 조건 충족 여부에 따라 다음 상태 결정
-        elif current_state == ConversationState.INSURANCE_DOCS:
-            if session_data.insurance_meets_criteria:
-                return ConversationState.COMPLETED
-            elif session_data.document_choice == "insurance":
-                # 보험 서류를 먼저 선택했고 조건 미충족시 은행 서류로
-                return ConversationState.BANK_DOCS
-            else:
-                # 두 서류 모두 조건 미충족시 완료
-                return ConversationState.COMPLETED
-    
-    return state_flow.get(current_state, ConversationState.COMPLETED)
+def get_image_service() -> ImageProcessingService:
+    return ImageProcessingService()
 
-def generate_response(state: ConversationState, session_data: ApplicationData, user_message: str, session_id: str) -> ChatResponse:
-    # Get language preference
-    language = getattr(session_data, 'language', 'ko')
+def get_face_comparison_service() -> FaceComparisonService:
+    return FaceComparisonService()
+
+def get_crew_ai_service() -> CrewAIService:
+    return CrewAIService()
+
+def get_orchestrator() -> OrchestratorAgent:
+    return OrchestratorAgent()
+
+def get_document_analysis_service() -> DocumentAnalysisService:
+    return DocumentAnalysisService()
+
+# Create service instances
+llm_service = get_llm_service()
+image_service = get_image_service()
+face_comparison_service = get_face_comparison_service()
+crew_ai_service = get_crew_ai_service()
+orchestrator = get_orchestrator()
+document_analysis_service = get_document_analysis_service()
+
+# Moved to state_manager service
+
+async def generate_response(state: ConversationState, session_data: ApplicationData, user_message: str, session_id: str) -> ChatResponse:
+    """Generate response based on current state and user message"""
+    language = session_data.language or 'ko'
     
     try:
+        # Handle session restoration - empty message means getting current state
+        if not user_message and state != ConversationState.INITIAL:
+            # Return appropriate message for current state
+            guidance = orchestrator.get_step_guidance(state, language)
+            
+            # Special handling for states that require file upload
+            if state == ConversationState.ID_UPLOAD and not session_data.id_card_image:
+                # Include system introduction if not shown before
+                if session_data.intro_shown:
+                    return ChatResponse(
+                        message=guidance,
+                        next_state=state,
+                        requires_file_upload=True,
+                        file_upload_type="id_card"
+                    )
+                else:
+                    # Show system introduction along with ID upload guidance
+                    intro_message = orchestrator.get_system_introduction(language)
+                    session_data.intro_shown = True
+                    combined_message = f"{intro_message}\n\n{guidance}"
+                    return ChatResponse(
+                        message=combined_message,
+                        next_state=state,
+                        requires_file_upload=True,
+                        file_upload_type="id_card"
+                    )
+            elif state == ConversationState.FACE_AUTH and not session_data.selfie_image:
+                return ChatResponse(
+                    message=guidance,
+                    next_state=state,
+                    requires_file_upload=True,
+                    file_upload_type="selfie"
+                )
+            elif state == ConversationState.BANK_DOCS and not session_data.bank_document:
+                # Check if bank is selected
+                if session_data.bank_name:
+                    bank_guidance = i18n.get("state.bank_docs.upload_prompt", language)
+                    return ChatResponse(
+                        message=bank_guidance,
+                        next_state=state,
+                        requires_file_upload=True,
+                        file_upload_type="bank_statement"
+                    )
+                else:
+                    # Need to select bank first
+                    bank_options = ["국민은행", "우리은행", "신한은행", "기타"] if language == "ko" else ["国民银行", "友利银行", "新韩银行", "其他"]
+                    return ChatResponse(
+                        message=guidance,
+                        next_state=state,
+                        options=bank_options
+                    )
+            elif state == ConversationState.INSURANCE_DOCS and not session_data.insurance_document:
+                # Go directly to insurance document upload
+                insurance_guidance = i18n.get("state.insurance_docs.upload_prompt", language)
+                return ChatResponse(
+                    message=insurance_guidance,
+                    next_state=state,
+                    requires_file_upload=True,
+                    file_upload_type="insurance_certificate"
+                )
+            elif state == ConversationState.PERSONAL_INFO:
+                # Check what personal info is needed
+                if not session_data.delivery_address:
+                    address_options = ["자택", "직장"] if language == "ko" else ["家", "公司"]
+                    address_prompt = i18n.get("state.personal_info.address", language)
+                    return ChatResponse(
+                        message=address_prompt,
+                        next_state=state,
+                        options=address_options
+                    )
+                elif not session_data.email:
+                    email_prompt = i18n.get("state.personal_info.email", language)
+                    return ChatResponse(
+                        message=email_prompt,
+                        next_state=state
+                    )
+                else:
+                    # All personal info collected, move to document choice
+                    doc_choice_prompt = i18n.get("state.document_choice.prompt", language)
+                    doc_options = ["은행 서류", "보험 서류"] if language == "ko" else ["银行文件", "保险文件"]
+                    return ChatResponse(
+                        message=doc_choice_prompt,
+                        next_state=ConversationState.DOCUMENT_CHOICE,
+                        options=doc_options
+                    )
+            elif state == ConversationState.DOCUMENT_CHOICE:
+                # Show document choice options
+                doc_choice_prompt = i18n.get("state.document_choice.prompt", language)
+                doc_options = ["은행 서류", "보험 서류"] if language == "ko" else ["银行文件", "保险文件"]
+                return ChatResponse(
+                    message=doc_choice_prompt,
+                    next_state=state,
+                    options=doc_options
+                )
+            elif state == ConversationState.ID_UPLOAD:
+                # Handle ID upload state with file upload requirement
+                return ChatResponse(
+                    message=guidance,
+                    next_state=state,
+                    requires_file_upload=True,
+                    file_upload_type="id_card"
+                )
+            elif state == ConversationState.FACE_AUTH:
+                # Handle face auth state with selfie upload requirement
+                return ChatResponse(
+                    message=guidance,
+                    next_state=state,
+                    requires_file_upload=True,
+                    file_upload_type="selfie"
+                )
+            else:
+                # Return general guidance for the state
+                return ChatResponse(
+                    message=guidance,
+                    next_state=state
+                )
         
-        # 사용자 의도 파악
+        # Detect user intent
         intent = orchestrator.detect_user_intent(user_message, state)
         
-        # 재시작 요청 처리
+        # Handle file reupload request
+        if intent == "reupload":
+            if state == ConversationState.INSURANCE_DOCS:
+                # Clear existing insurance document data
+                session_data.insurance_document = None
+                session_data.insurance_analysis = None
+                session_data.insurance_meets_criteria = None
+                
+                message = i18n.get("state.insurance_docs.reupload", language) or \
+                         ("네, 보험납입증명서를 다시 업로드해주세요." if language == "ko" else "好的，请重新上传您的保险缴费证明。")
+                
+                return ChatResponse(
+                    message=message,
+                    next_state=state,  # Stay in same state
+                    requires_file_upload=True,
+                    file_upload_type="insurance_certificate"
+                )
+            elif state == ConversationState.BANK_DOCS:
+                # Clear existing bank document data
+                session_data.bank_document = None
+                session_data.bank_analysis = None
+                session_data.bank_meets_criteria = None
+                
+                message = i18n.get("state.bank_docs.reupload", language) or \
+                         ("네, 은행 서류를 다시 업로드해주세요." if language == "ko" else "好的，请重新上传您的银行文件。")
+                
+                return ChatResponse(
+                    message=message,
+                    next_state=state,  # Stay in same state
+                    requires_file_upload=True,
+                    file_upload_type="bank_statement"
+                )
+            elif state == ConversationState.ID_UPLOAD:
+                # Clear existing ID card data
+                session_data.id_card_image = None
+                session_data.id_card_face_image = None
+                session_data.name = None
+                session_data.birth_date = None
+                
+                message = i18n.get("state.id_upload.reupload", language) or \
+                         ("네, 신분증을 다시 업로드해주세요." if language == "ko" else "好的，请重新上传您的身份证。")
+                
+                return ChatResponse(
+                    message=message,
+                    next_state=state,  # Stay in same state
+                    requires_file_upload=True,
+                    file_upload_type="id_card"
+                )
+            elif state == ConversationState.FACE_AUTH:
+                # Clear existing selfie data
+                session_data.selfie_image = None
+                session_data.face_match_result = None
+                
+                message = i18n.get("state.face_auth.reupload", language) or \
+                         ("네, 셀피 사진을 다시 촬영해주세요." if language == "ko" else "好的，请重新拍摄自拍照片。")
+                
+                return ChatResponse(
+                    message=message,
+                    next_state=state,  # Stay in same state
+                    requires_file_upload=True,
+                    file_upload_type="selfie"
+                )
+        
+        # Handle restart request
         if intent == "restart":
+            session_manager.reset_session(session_id)
             restart_response = orchestrator.handle_restart_request(language)
-            # 세션 데이터 초기화
-            session_data.__init__()
             return ChatResponse(
                 message=restart_response["message"],
                 next_state=restart_response["next_state"],
                 requires_file_upload=False
             )
         
-        # 질문 처리
+        # Handle question intent
         if intent == "question":
             answer = orchestrator.handle_user_question(user_message, state, language)
-            # 진행 상황과 단계별 안내 추가
-            progress = orchestrator.get_progress_indicator(state)
-            guidance = orchestrator.get_step_guidance(state, language)
             
-            enhanced_message = f"{progress}\n\n{answer}"
-            if guidance:
-                enhanced_message += f"\n\n{guidance}"
+            # For certain states, include file upload requirement
+            requires_file_upload = False
+            file_upload_type = None
+            
+            if state == ConversationState.ID_UPLOAD and not session_data.id_card_image:
+                requires_file_upload = True
+                file_upload_type = "id_card"
+            elif state == ConversationState.FACE_AUTH and not session_data.selfie_image:
+                requires_file_upload = True
+                file_upload_type = "selfie"
+            elif state == ConversationState.BANK_DOCS and not session_data.bank_document:
+                requires_file_upload = True
+                file_upload_type = "bank_statement"
+            elif state == ConversationState.INSURANCE_DOCS and not session_data.insurance_document:
+                requires_file_upload = True
+                file_upload_type = "insurance_certificate"
             
             return ChatResponse(
-                message=enhanced_message,
+                message=answer,
                 next_state=state,
-                requires_file_upload=False
+                requires_file_upload=requires_file_upload,
+                file_upload_type=file_upload_type
             )
         
-        # 도움 요청 처리
+        # Handle help request
         if intent == "help":
             help_message = orchestrator.handle_help_request(state, language)
-            progress = orchestrator.get_progress_indicator(state)
             guidance = orchestrator.get_step_guidance(state, language)
             
-            enhanced_message = f"{progress}\n\n{help_message}"
+            enhanced_message = help_message
             if guidance:
                 enhanced_message += f"\n\n{guidance}"
             
@@ -141,13 +328,9 @@ def generate_response(state: ConversationState, session_data: ApplicationData, u
                 requires_file_upload=False
             )
         
-        # For FACE_AUTH state with no selfie image, handle directly
+        # Handle FACE_AUTH state without selfie
         if state == ConversationState.FACE_AUTH and not session_data.selfie_image:
-            # Use custom message for face authentication
-            if language == "zh":
-                face_auth_message = "请上传您的面部照片进行身份验证。"
-            else:
-                face_auth_message = "본인 확인을 위한 사진을 제공해주세요."
+            face_auth_message = i18n.get("state.face_auth.prompt", language)
             return ChatResponse(
                 message=face_auth_message,
                 next_state=ConversationState.FACE_AUTH,
@@ -155,31 +338,10 @@ def generate_response(state: ConversationState, session_data: ApplicationData, u
                 file_upload_type="selfie"
             )
         
-        # Update session data BEFORE calling orchestrator
-        # Handle Personal Info state - address/email handling
-        if state == ConversationState.PERSONAL_INFO:
-            # Save delivery address if user selected one
-            if not session_data.delivery_address and user_message in ["자택", "직장", "家", "公司"]:
-                session_data.delivery_address = user_message
-            # Save email if it's valid
-            elif session_data.delivery_address and not session_data.email and '@' in user_message and '.' in user_message:
-                session_data.email = user_message
+        # Update session data based on state
+        _update_session_data_from_message(state, session_data, user_message, language)
         
-        # Handle bank selection in BANK_DOCS state
-        if state == ConversationState.BANK_DOCS and not session_data.bank_name:
-            bank_options_ko = ["국민은행", "우리은행", "신한은행", "기타"]
-            bank_options_zh = ["国民银行", "友利银行", "新韩银行", "其他"]
-            if user_message in bank_options_ko or user_message in bank_options_zh:
-                session_data.bank_name = user_message
-        
-        # Handle insurance selection
-        if state == ConversationState.INSURANCE_DOCS and not session_data.insurance_company:
-            insurance_options_ko = ["삼성생명", "한화생명", "교보생명", "기타"]
-            insurance_options_zh = ["三星生命", "韩华生命", "教保生命", "其他"]
-            if user_message in insurance_options_ko or user_message in insurance_options_zh:
-                session_data.insurance_company = user_message
-        
-        # NOW call orchestrator with updated session data
+        # Process request with orchestrator
         orchestrator_response = orchestrator.process_request(
             session_id=session_id,
             user_message=user_message,
@@ -188,10 +350,11 @@ def generate_response(state: ConversationState, session_data: ApplicationData, u
             language=language
         )
         
-        # Handle error responses from orchestrator
+        # Handle error responses
         if orchestrator_response.get("error"):
+            error_message = orchestrator_response.get("message", i18n.get("error.generic", language))
             return ChatResponse(
-                message=orchestrator_response.get("message", "처리 중 오류가 발생했습니다."),
+                message=error_message,
                 next_state=state
             )
         
@@ -199,18 +362,15 @@ def generate_response(state: ConversationState, session_data: ApplicationData, u
         if state == ConversationState.INITIAL and orchestrator_response.get("nationality"):
             session_data.user_type = orchestrator_response["nationality"]
             session_data.language = orchestrator_response["language"]
-            language = session_data.language  # Update language for guidance
+            language = session_data.language
             
-            # Show system introduction immediately after nationality is confirmed
             if not session_data.intro_shown:
                 intro_message = orchestrator.get_system_introduction(language)
                 session_data.intro_shown = True
                 
-                # Combine intro message with next step guidance
-                progress = orchestrator.get_progress_indicator(ConversationState.ID_UPLOAD)
                 guidance = orchestrator.get_step_guidance(ConversationState.ID_UPLOAD, language)
                 
-                combined_message = f"{intro_message}\n\n{progress}\n\n{guidance}"
+                combined_message = f"{intro_message}\n\n{guidance}"
                 
                 return ChatResponse(
                     message=combined_message,
@@ -218,30 +378,45 @@ def generate_response(state: ConversationState, session_data: ApplicationData, u
                     requires_file_upload=True,
                     file_upload_type="id_card"
                 )
-            
-        # 진행 상황 표시
-        progress = orchestrator.get_progress_indicator(orchestrator_response.get("next_state", state))
+            else:
+                # If intro was already shown, just show the guidance
+                guidance = orchestrator.get_step_guidance(ConversationState.ID_UPLOAD, language)
+                
+                return ChatResponse(
+                    message=guidance,
+                    next_state=ConversationState.ID_UPLOAD,
+                    requires_file_upload=True,
+                    file_upload_type="id_card"
+                )
         
-        # 단계별 안내
-        guidance = orchestrator.get_step_guidance(orchestrator_response.get("next_state", state), language)
-        
-        # 응답에 추가 정보 포함
+        # Build enhanced response
+        next_state = orchestrator_response.get("next_state", state)
         base_message = orchestrator_response.get("message", "")
-        enhanced_message = f"{progress}\n\n{base_message}"
         
-        if guidance:
-            enhanced_message += f"\n\n{guidance}"
+        # Don't show progress for initial nationality confirmation
+        if state == ConversationState.INITIAL and next_state == ConversationState.ID_UPLOAD:
+            # Just show the message without progress indicator
+            enhanced_message = base_message
+        else:
+            # Remove progress indicator completely
+            enhanced_message = base_message
+            
+            # Only add guidance for certain states, skip for email input
+            if next_state != ConversationState.PERSONAL_INFO or not session_data.delivery_address:
+                guidance = orchestrator.get_step_guidance(next_state, language)
+                if guidance:
+                    enhanced_message += f"\n\n{guidance}"
         
-        # Convert orchestrator response to ChatResponse
+        # Create response
         response = ChatResponse(
             message=enhanced_message,
-            next_state=orchestrator_response.get("next_state", state),
+            next_state=next_state,
             requires_file_upload=orchestrator_response.get("requires_file_upload", False),
             file_upload_type=orchestrator_response.get("file_upload_type"),
             options=orchestrator_response.get("options", [])
         )
         
-        # Generate application ID for completed state
+        # Handle application ID for completed state
         if state == ConversationState.COMPLETED and response.next_state == ConversationState.COMPLETED:
             if orchestrator_response.get("application_id"):
                 session_data.application_id = orchestrator_response["application_id"]
@@ -250,11 +425,32 @@ def generate_response(state: ConversationState, session_data: ApplicationData, u
         
     except Exception as e:
         logger.error(f"Error in generate_response: {e}")
-        # Fallback response
         return ChatResponse(
-            message="처리 중 오류가 발생했습니다." if language == "ko" else "处理过程中出现错误。",
+            message=i18n.get("error.generic", language),
             next_state=state
         )
+
+
+def _update_session_data_from_message(state: ConversationState, session_data: ApplicationData, user_message: str, language: str):
+    """Update session data based on user message and current state"""
+    if state == ConversationState.PERSONAL_INFO:
+        # Handle address selection
+        if not session_data.delivery_address:
+            address_options = ["자택", "직장"] if language == "ko" else ["家", "公司"]
+            if user_message in address_options:
+                session_data.delivery_address = user_message
+        # Handle email input
+        elif session_data.delivery_address and not session_data.email:
+            from .utils.validators import validators
+            if validators.validate_email(user_message.strip()):
+                session_data.email = user_message.strip()
+    
+    elif state == ConversationState.BANK_DOCS and not session_data.bank_name:
+        bank_options = ["국민은행", "우리은행", "신한은행", "기타"] if language == "ko" else ["国民银行", "友利银行", "新韩银行", "其他"]
+        if user_message in bank_options:
+            session_data.bank_name = user_message
+    
+    # Insurance company selection removed - go directly to document upload
 
 @app.get("/")
 async def root():
@@ -276,311 +472,316 @@ async def general_exception_handler(request: Request, exc: Exception):
     )
 
 @app.post("/chat", response_model=ChatResponse)
+@async_error_handler()
+@async_time_it("chat_endpoint")
 async def chat(request: ChatRequest):
-    try:
-        if request.session_id not in sessions:
-            sessions[request.session_id] = ApplicationData()
-        
-        session_data = sessions[request.session_id]
-        current_state = request.current_state or ConversationState.INITIAL
-        
-        logger.info(f"Processing chat request for session {request.session_id}, state: {current_state}")
-        
-        # Update session memory in CrewAI service
-        crew_ai_service.update_session_memory(
-            request.session_id, session_data, current_state, request.message
-        )
-        
-        response = generate_response(current_state, session_data, request.message, request.session_id)
-        
-        if response.next_state == ConversationState.COMPLETED and current_state == ConversationState.INSURANCE_DOCS:
-            logger.info(f"Completing session {request.session_id}")
-        
-        return response
-    except Exception as e:
-        logger.error(f"Error processing chat request: {e}")
-        raise HTTPException(status_code=500, detail="Failed to process chat request")
+    """Process chat request"""
+    # Get or create session
+    if not session_manager.session_exists(request.session_id):
+        session_manager.create_session(request.session_id)
+    
+    session_data = session_manager.get_session(request.session_id)
+    
+    # Use saved state from session if not provided in request
+    if request.current_state:
+        current_state = request.current_state
+    else:
+        # Get current state from session metadata
+        metadata = session_manager.get_session_metadata(request.session_id)
+        saved_state = metadata.get('current_state')
+        if saved_state:
+            if isinstance(saved_state, str):
+                current_state = ConversationState(saved_state)
+            else:
+                current_state = saved_state
+        else:
+            current_state = ConversationState.INITIAL
+    
+    logger.info(f"Processing chat request for session {request.session_id}, state: {current_state}, request_state: {request.current_state}, saved_state: {metadata.get('current_state') if 'metadata' in locals() else 'N/A'}")
+    
+    # Save user message to history
+    if request.message:
+        user_message = {
+            "role": MessageRole.USER.value,
+            "content": request.message,
+            "timestamp": datetime.now().isoformat(),
+            "conversation_state": current_state.value
+        }
+        session_manager.add_message(request.session_id, user_message)
+    
+    # Update session state
+    session_manager.update_session_state(request.session_id, current_state)
+    
+    # Update session memory in CrewAI service
+    crew_ai_service.update_session_memory(
+        request.session_id, session_data, current_state, request.message
+    )
+    
+    # Generate response
+    response = await generate_response(current_state, session_data, request.message, request.session_id)
+    
+    # Save assistant response to history
+    assistant_message = {
+        "role": MessageRole.ASSISTANT.value,
+        "content": response.message,
+        "timestamp": datetime.now().isoformat(),
+        "conversation_state": response.next_state.value,
+        "requires_file_upload": response.requires_file_upload,
+        "file_upload_type": response.file_upload_type,
+        "options": response.options
+    }
+    session_manager.add_message(request.session_id, assistant_message)
+    
+    # Update session state if changed
+    if response.next_state != current_state:
+        session_manager.update_session_state(request.session_id, response.next_state)
+    
+    if response.next_state == ConversationState.COMPLETED:
+        logger.info(f"Completing session {request.session_id}")
+    
+    return response
+
+# Create file handler service instance
+file_handler = FileHandlerService(
+    image_service=image_service,
+    face_comparison_service=face_comparison_service,
+    document_analysis_service=document_analysis_service,
+    orchestrator=orchestrator
+)
 
 @app.post("/upload/{session_id}")
+@async_error_handler()
+@async_time_it("upload_endpoint")
 async def upload_file(
     session_id: str,
     file_type: str = Form(...),
     file: UploadFile = File(...)
 ):
+    """Handle file upload"""
+    # Validate session
+    if not session_manager.session_exists(session_id):
+        raise SessionNotFoundException(session_id)
+    
+    session_data = session_manager.get_session(session_id)
+    metadata = session_manager.get_session_metadata(session_id)
+    current_state = metadata.get('current_state', ConversationState.INITIAL)
+    
+    # Convert string to enum if necessary
+    if isinstance(current_state, str):
+        current_state = ConversationState(current_state)
+    
+    logger.info(f"Processing file upload for session {session_id} with file_type: '{file_type}'")
+    
+    # Process file upload
+    result = await file_handler.process_file_upload(
+        session_id=session_id,
+        file_type=file_type,
+        file=file,
+        session_data=session_data
+    )
+    
+    # Update session state if changed
+    if "next_state" in result:
+        new_state = ConversationState(result["next_state"])
+        session_manager.update_session_state(session_id, new_state)
+    
+    # Add upload message to history with image reference
+    if result.get("message"):
+        # Create user upload message
+        user_upload_message = {
+            "role": MessageRole.USER.value,
+            "content": _get_upload_message_text(file_type, session_data.language or 'ko'),
+            "timestamp": datetime.now().isoformat(),
+            "conversation_state": current_state.value,
+            "file_upload_type": file_type,
+            "file_name": file.filename
+        }
+        session_manager.add_message(session_id, user_upload_message)
+        
+        # Create assistant response message
+        assistant_message = {
+            "role": MessageRole.ASSISTANT.value,
+            "content": result["message"],
+            "timestamp": datetime.now().isoformat(),
+            "conversation_state": result["next_state"],
+            "requires_file_upload": result.get("requires_file_upload", False),
+            "file_upload_type": result.get("file_upload_type")
+        }
+        session_manager.add_message(session_id, assistant_message)
+    
+    return result
+
+def _get_upload_message_text(file_type: str, language: str) -> str:
+    """Get upload message text based on file type and language"""
+    messages = {
+        'ko': {
+            'id_card': '신분증을 업로드했습니다.',
+            'selfie': '셀피 사진을 업로드했습니다.',
+            'bank_doc': '은행 서류를 업로드했습니다.',
+            'insurance_doc': '보험 서류를 업로드했습니다.'
+        },
+        'zh': {
+            'id_card': '已上传身份证。',
+            'selfie': '已上传自拍照片。',
+            'bank_doc': '已上传银行文件。',
+            'insurance_doc': '已上传保险文件。'
+        }
+    }
+    
+    lang_messages = messages.get(language, messages['ko'])
+    return lang_messages.get(file_type, f'{file_type} 파일을 업로드했습니다.')
+
+def _convert_birthdate_to_8digit(birth_date: str) -> str:
+    """Convert YYMMDD to YYYYMMDD format for frontend compatibility"""
+    if not birth_date or len(birth_date) != 6:
+        return birth_date or ""
+    
     try:
-        if session_id not in sessions:
-            raise HTTPException(status_code=404, detail="Session not found")
-        
-        session_data = sessions[session_id]
-        
-        # Read file content
-        content = await file.read()
-        file_data = base64.b64encode(content).decode('utf-8')
-        
-        # Debug logging
-        logger.info(f"Processing file upload for session {session_id} with file_type: '{file_type}'")
-        
-        # Process based on file type
-        if file_type == "id_card":
-            session_data.id_card_image = file_data
-            
-            # Get language preference
-            language = getattr(session_data, 'language', 'ko')
-            
-            # Use orchestrator's ID Validator Agent
-            logger.info("Attempting to analyze ID card using ID Validator Agent")
-            agent_result = orchestrator.analyze_id_card_with_agent(content, language)
-            
-            if agent_result.get("use_fallback"):
-                # Fallback to direct image service
-                logger.info("Falling back to direct image service")
-                id_info, face_image = image_service.extract_id_card_info_and_face(content)
-                logger.info(f"ID extraction result: {id_info}")
-                
-                if id_info and id_info.get('name'):
-                    session_data.name = id_info.get('name', '홍길동')
-                    session_data.birth_date = id_info.get('birth_date', '')
-                    logger.info(f"Extracted name: {session_data.name}, birth date: {session_data.birth_date}")
-                else:
-                    session_data.name = '홍길동'
-                    logger.warning("Could not extract name from ID card, using default")
-                
-                # Save extracted face image
-                if face_image:
-                    session_data.id_card_face_image = base64.b64encode(face_image).decode('utf-8')
-                    logger.info("Successfully extracted and saved face from ID card")
-                else:
-                    logger.warning("Could not extract face from ID card")
-            else:
-                # Use agent result
-                id_info = agent_result.get("id_info", {})
-                # Check if agent actually extracted a real name (not placeholder like "[성명]")
-                agent_name = id_info.get('name', '')
-                # Filter out invalid names and failure messages
-                invalid_names = ['확인 불가', '성명', '[성명]', '없음', '불가', 'None', 'null', '']
-                if agent_name and not agent_name.startswith('[') and agent_name not in invalid_names:
-                    session_data.name = agent_name
-                    session_data.birth_date = id_info.get('birth_date', '')
-                    logger.info(f"Agent extracted name: {session_data.name}, birth date: {session_data.birth_date}")
-                else:
-                    # If agent failed to extract real name, try direct image service
-                    logger.warning(f"Agent returned placeholder or invalid name: '{agent_name}', trying direct image service")
-                    direct_id_info, _ = image_service.extract_id_card_info_and_face(content)
-                    if direct_id_info and direct_id_info.get('name'):
-                        session_data.name = direct_id_info.get('name', '홍길동')
-                        session_data.birth_date = direct_id_info.get('birth_date', '')
-                        logger.info(f"Direct service extracted name: {session_data.name}, birth date: {session_data.birth_date}")
-                    else:
-                        session_data.name = '홍길동'
-                        logger.warning("Could not extract name from ID card, using default")
-                
-                # Still need to extract face image separately
-                _, face_image = image_service.extract_id_card_info_and_face(content)
-                if face_image:
-                    session_data.id_card_face_image = base64.b64encode(face_image).decode('utf-8')
-                    logger.info("Successfully extracted and saved face from ID card")
-            
-            # Create message with birth date if available
-            # Ensure name is not None or empty
-            display_name = session_data.name if session_data.name else "고객"
-            
-            if session_data.birth_date:
-                birth_year_short = session_data.birth_date[:2]
-                birth_month = session_data.birth_date[2:4]
-                birth_day = session_data.birth_date[4:6]
-                
-                # Determine full year (00-99 -> 2000-2099, others -> 1900-1999)
-                if birth_year_short.startswith('0'):
-                    birth_year_full = f"20{birth_year_short}"
-                else:
-                    birth_year_full = f"19{birth_year_short}"
-                
-                message = f"{display_name}님의 신분증이 확인되었습니다.\n생년월일: {birth_year_full}년 {birth_month}월 {birth_day}일"
-            else:
-                message = f"{display_name}님의 신분증이 확인되었습니다."
-            
-            return {
-                "message": message,
-                "next_state": ConversationState.FACE_AUTH.value,
-                "requires_file_upload": False,
-                "file_upload_type": None
-            }
-        
-        elif file_type == "selfie":
-            session_data.selfie_image = file_data
-            
-            # Compare faces between ID card and selfie
-            if session_data.id_card_face_image:
-                # Decode base64 images
-                id_face_bytes = base64.b64decode(session_data.id_card_face_image)
-                
-                # Use FaceComparisonService to compare faces
-                success, message, similarity = face_comparison_service.verify_face_match(
-                    source_image=id_face_bytes,
-                    target_image=content,
-                    similarity_threshold=90  # 90% threshold
-                )
-                
-                session_data.face_match_result = success
-                
-                if success:
-                    return {
-                        "message": message,  # Already includes similarity percentage
-                        "next_state": ConversationState.PERSONAL_INFO.value
-                    }
-                else:
-                    # Clear selfie image on failure so user can retry
-                    session_data.selfie_image = None
-                    return {
-                        "message": message,  # Error message from service
-                        "next_state": ConversationState.FACE_AUTH.value,
-                        "requires_file_upload": True,
-                        "file_upload_type": "selfie"
-                    }
-            else:
-                # No face was extracted from ID card
-                return {
-                    "message": "신분증에서 얼굴을 추출할 수 없었습니다. 다시 시도해주세요.",
-                    "next_state": ConversationState.ID_UPLOAD.value,
-                    "requires_file_upload": True,
-                    "file_upload_type": "id_card"
-                }
-        
-        elif file_type == "bank_doc":
-            session_data.bank_document = file_data
-            
-            # Get language preference
-            language = getattr(session_data, 'language', 'ko')
-            
-            try:
-                # Use direct document analysis service (원래 방식)
-                logger.info("Analyzing bank document using direct document analysis service")
-                
-                # Create async generator for document analysis
-                analysis_generator = document_analysis_service.analyze_document(
-                    file_contents=content,
-                    filename=file.filename
-                )
-                
-                # Collect full analysis result
-                analysis_text = ""
-                async for chunk in analysis_generator:
-                    analysis_text += chunk
-                
-                # Log the analysis text for debugging
-                logger.info(f"Bank document analysis result:\n{analysis_text}")
-                
-                # Parse analysis result
-                analysis_result = document_analysis_service.parse_analysis_result(analysis_text)
-                logger.info(f"Parsed analysis result: {analysis_result}")
-                
-                # Validate the document
-                is_valid, validation_message = document_analysis_service.validate_bank_document(analysis_result)
-                
-                # Store analysis result and validation status in session
-                session_data.bank_analysis = analysis_result
-                session_data.bank_meets_criteria = is_valid
-                
-                # Get next state based on validation result
-                if is_valid:
-                    next_state = ConversationState.COMPLETED.value
-                    message = f"{analysis_text}\n\n은행 서류가 모든 조건을 충족하여 신청이 완료되었습니다."
-                else:
-                    next_state = ConversationState.INSURANCE_DOCS.value
-                    message = f"{analysis_text}\n\n은행 서류가 조건을 충족하지 않습니다. 보험 서류를 제출해주세요."
-                
-                # Always show the full analysis result to user
-                return {
-                    "message": message,
-                    "next_state": next_state,
-                    "requires_file_upload": False,
-                    "file_upload_type": None
-                }
-                    
-            except Exception as e:
-                logger.error(f"Error analyzing bank document: {e}")
-                error_message = "银行文件分析失败，请重试。" if language == "zh" else "은행 서류 분석 중 오류가 발생했습니다. 다시 시도해주세요."
-                return {
-                    "message": error_message,
-                    "next_state": ConversationState.BANK_DOCS.value,
-                    "requires_file_upload": True,
-                    "file_upload_type": "bank_doc"
-                }
-        
-        elif file_type == "insurance_doc":
-            session_data.insurance_document = file_data
-            
-            # Get language preference
-            language = getattr(session_data, 'language', 'ko')
-            
-            try:
-                # Use document analysis service for insurance documents
-                logger.info("Analyzing insurance document using document analysis service")
-                
-                # Create async generator for insurance document analysis
-                analysis_generator = document_analysis_service.analyze_insurance_document(
-                    file_contents=content,
-                    filename=file.filename
-                )
-                
-                # Collect full analysis result
-                analysis_text = ""
-                async for chunk in analysis_generator:
-                    analysis_text += chunk
-                
-                # Log the analysis text for debugging
-                logger.info(f"Insurance document analysis result:\n{analysis_text}")
-                
-                # Parse analysis result
-                analysis_result = document_analysis_service.parse_insurance_analysis_result(analysis_text)
-                logger.info(f"Parsed insurance analysis result: {analysis_result}")
-                
-                # Store analysis result and validation status in session
-                session_data.insurance_analysis = analysis_result
-                session_data.insurance_meets_criteria = analysis_result.get('meets_criteria', False)
-                
-                # Get next state based on validation result and document flow
-                if session_data.insurance_meets_criteria:
-                    next_state = ConversationState.COMPLETED.value
-                    message = f"{analysis_text}\n\n보험 서류가 조건을 충족하여 신청이 완료되었습니다."
-                else:
-                    # Check if this was the first document choice
-                    if session_data.document_choice == "insurance":
-                        # Insurance was chosen first, now request bank doc
-                        next_state = ConversationState.BANK_DOCS.value
-                        message = f"{analysis_text}\n\n보험 서류가 조건을 충족하지 않습니다. 은행 서류를 제출해주세요."
-                    else:
-                        # Both documents don't meet criteria, complete anyway
-                        next_state = ConversationState.COMPLETED.value
-                        message = f"{analysis_text}\n\n서류가 모든 조건을 충족하지는 않지만 신청이 완료되었습니다."
-                
-                return {
-                    "message": message,
-                    "next_state": next_state,
-                    "requires_file_upload": False,
-                    "file_upload_type": None
-                }
-                    
-            except Exception as e:
-                logger.error(f"Error analyzing insurance document: {e}")
-                error_message = "保险文件分析失败，请重试。" if language == "zh" else "보험 서류 분석 중 오류가 발생했습니다. 다시 시도해주세요."
-                return {
-                    "message": error_message,
-                    "next_state": ConversationState.INSURANCE_DOCS.value,
-                    "requires_file_upload": True,
-                    "file_upload_type": "insurance_doc"
-                }
-        
+        yy = int(birth_date[:2])
+        # Determine century: 00-25 -> 20XX, 26-99 -> 19XX
+        # This assumes people are born between 1926 and 2025
+        if yy <= 25:
+            return f"20{birth_date}"
         else:
-            raise HTTPException(status_code=400, detail="Invalid file type")
+            return f"19{birth_date}"
+    except ValueError:
+        return birth_date
+
+@app.get("/session/{session_id}/status")
+@async_error_handler()
+async def get_session_status(session_id: str):
+    """Get session status for restoring frontend state"""
+    try:
+        if not session_manager.session_exists(session_id):
+            # Check if session exists in SQLite
+            stored_session = session_manager.session_store.load_session(session_id)
+            if stored_session:
+                # Restore session from SQLite
+                session_manager.create_session(session_id)
+            else:
+                return JSONResponse(
+                    status_code=404,
+                    content={"error": "Session not found", "session_exists": False}
+                )
+        
+        # Get session info
+        session_info = session_manager.get_session_info(session_id)
+        session_data = session_manager.get_session(session_id)
+        
+        # Get current state from metadata
+        metadata = session_manager.get_session_metadata(session_id)
+        current_state = metadata.get('current_state', ConversationState.INITIAL)
+        
+        # Convert string to enum if necessary
+        if isinstance(current_state, str):
+            try:
+                current_state = ConversationState(current_state)
+            except ValueError:
+                current_state = ConversationState.INITIAL
+        
+        # Check if chat has started (user_type is set)
+        chat_started = bool(session_data.user_type)
+        
+        # Generate guidance message for current state
+        guidance_message = None
+        requires_file_upload = False
+        file_upload_type = None
+        
+        if chat_started and current_state != ConversationState.INITIAL:
+            language = session_data.language or 'ko'
             
+            if current_state == ConversationState.ID_UPLOAD:
+                # Include system introduction with ID upload guidance
+                system_intro = orchestrator.get_system_introduction(language)
+                guidance = orchestrator.get_step_guidance(current_state, language)
+                guidance_message = f"{system_intro}\n\n{guidance}"
+                requires_file_upload = True
+                file_upload_type = "id_card"
+            elif current_state == ConversationState.FACE_AUTH:
+                guidance = orchestrator.get_step_guidance(current_state, language)
+                guidance_message = guidance
+                requires_file_upload = True
+                file_upload_type = "selfie"
+            else:
+                guidance = orchestrator.get_step_guidance(current_state, language)
+                guidance_message = guidance
+        
+        # Get message history with image data
+        message_history = session_manager.get_message_history(session_id)
+        
+        # Enrich messages with image data for frontend
+        enriched_messages = []
+        for msg in message_history:
+            enriched_msg = msg.copy()
+            
+            # If message has image reference, add actual image data
+            if msg.get('image_reference') and msg['image_reference'].get('has_data'):
+                file_type = msg['image_reference']['type']
+                
+                # Get image data based on type
+                image_data = None
+                if file_type == 'id_card':
+                    image_data = session_data.id_card_image
+                elif file_type == 'selfie':
+                    image_data = session_data.selfie_image
+                elif file_type == 'bank_doc':
+                    # Use converted image if available (for PDFs), otherwise use original
+                    image_data = session_data.bank_document_image or session_data.bank_document
+                elif file_type == 'insurance_doc':
+                    # Use converted image if available (for PDFs), otherwise use original
+                    image_data = session_data.insurance_document_image or session_data.insurance_document
+                
+                if image_data:
+                    enriched_msg['image_data'] = image_data
+                    
+            enriched_messages.append(enriched_msg)
+        
+        return {
+            "session_exists": True,
+            "chat_started": chat_started,
+            "current_state": current_state.value,
+            "guidance_message": guidance_message,
+            "requires_file_upload": requires_file_upload,
+            "file_upload_type": file_upload_type,
+            "user_type": session_data.user_type,
+            "language": session_data.language,
+            "message_history": enriched_messages,
+            "application_data": {
+                "cardName": "taptap O",  # Fixed card name
+                "userName": session_data.name,  # Map name to userName for frontend
+                "userType": session_data.user_type,  # Map user_type to userType
+                "birthDate": _convert_birthdate_to_8digit(session_data.birth_date),  # Convert YYMMDD to YYYYMMDD
+                "email": session_data.email,
+                "applicationId": session_data.application_id,  # Map application_id to applicationId
+                "language": session_data.language,
+                "has_id_card": bool(session_data.id_card_image),
+                "has_selfie": bool(session_data.selfie_image),
+                "face_verified": session_data.face_match_result,
+                "delivery_address": session_data.delivery_address,
+                "bank_name": session_data.bank_name,
+                "insurance_company": session_data.insurance_company,
+                "has_bank_document": bool(session_data.bank_document),
+                "has_insurance_document": bool(session_data.insurance_document),
+                "bank_document_image": session_data.bank_document_image,
+                "insurance_document_image": session_data.insurance_document_image
+            }
+        }
     except Exception as e:
-        logger.error(f"Error uploading file: {e}")
-        raise HTTPException(status_code=500, detail="Failed to upload file")
+        logger.error(f"Error getting session status: {e}")
+        return JSONResponse(
+            status_code=500,
+            content={"error": "Failed to get session status"}
+        )
 
 @app.get("/health")
 async def health_check():
     return {"status": "healthy"}
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(
+        "app.main:app",
+        host=config.HOST,
+        port=config.PORT,
+        reload=True,
+        log_config=config.get_logging_config()
+    )

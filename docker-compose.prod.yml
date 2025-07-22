@@ -5,42 +5,27 @@ services:
     build: ./backend
     ports:
       - "8000:8000"
-    environment:
-      # AWS 인증 - EC2 IAM Role 사용 시 주석 처리
-      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
-      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
-      - AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-east-1}
+    env_file:
+      - ./backend/.env
     volumes:
       - ./backend:/app
     networks:
       - app-network
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+      args:
+        REACT_APP_API_URL: http://samsungcard-ai-poc-1431108746.ap-northeast-2.elb.amazonaws.com
     ports:
-      - "3000:3000"
+      - "80:80"
     depends_on:
       - backend
-    environment:
-      # EC2 퍼블릭 IP로 변경 필요
-      - REACT_APP_API_URL=http://YOUR_EC2_PUBLIC_IP:8000
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
     networks:
       - app-network
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
 
 networks:
   app-network:

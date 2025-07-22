@@ -26,6 +26,7 @@ export interface Message {
     imageUrl: string;
     imageAlt: string;
   };
+  conversationState?: ConversationState;
 }
 
 export interface CardRecommendation {

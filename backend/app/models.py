@@ -21,6 +21,10 @@ class Message(BaseModel):
     role: MessageRole
     content: str = Field(..., min_length=1, max_length=5000)
     timestamp: datetime = Field(default_factory=datetime.now)
+    conversation_state: Optional[ConversationState] = None
+    requires_file_upload: Optional[bool] = False
+    file_upload_type: Optional[str] = None
+    options: Optional[List[str]] = None
 
 class ChatRequest(BaseModel):
     message: str = Field(..., max_length=1000)
@@ -45,19 +49,21 @@ class ApplicationData(BaseModel):
     language: Optional[str] = Field(None, max_length=10)  # ko/zh
     name: Optional[str] = Field(None, max_length=100)
     birth_date: Optional[str] = Field(None, max_length=20)  # YYMMDD format
-    id_card_image: Optional[str] = Field(None, max_length=1000)  # Base64 or URL
-    id_card_face_image: Optional[str] = Field(None, max_length=1000)  # 신분증에서 추출한 얼굴
-    selfie_image: Optional[str] = Field(None, max_length=1000)  # 셀피 이미지
+    id_card_image: Optional[str] = Field(None, max_length=5000000)  # Base64 or URL (5MB limit)
+    id_card_face_image: Optional[str] = Field(None, max_length=5000000)  # 신분증에서 추출한 얼굴
+    selfie_image: Optional[str] = Field(None, max_length=5000000)  # 셀피 이미지
     face_match_result: Optional[bool] = None
     delivery_address: Optional[str] = Field(None, max_length=50)  # 자택/직장
     email: Optional[str] = Field(None, max_length=200)
     document_choice: Optional[str] = Field(None, max_length=20)  # bank/insurance
     bank_name: Optional[str] = Field(None, max_length=100)
-    bank_document: Optional[str] = Field(None, max_length=1000)
+    bank_document: Optional[str] = Field(None, max_length=5000000)
+    bank_document_image: Optional[str] = Field(None, max_length=5000000)  # PDF 변환 이미지
     bank_analysis: Optional[Dict] = None  # Store bank document analysis result
     bank_meets_criteria: Optional[bool] = None  # 은행 서류 조건 충족 여부
     insurance_company: Optional[str] = Field(None, max_length=100)
-    insurance_document: Optional[str] = Field(None, max_length=1000)
+    insurance_document: Optional[str] = Field(None, max_length=5000000)
+    insurance_document_image: Optional[str] = Field(None, max_length=5000000)  # PDF 변환 이미지
     insurance_analysis: Optional[Dict] = None  # Store insurance document analysis result
     insurance_meets_criteria: Optional[bool] = None  # 보험 서류 조건 충족 여부
     application_id: Optional[str] = Field(None, max_length=100)

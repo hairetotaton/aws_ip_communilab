@@ -1,36 +1,135 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { ChatService } from './services/chatService';
-import { Message, ConversationState, MessageRole } from './types';
-// import { Header } from './components/Header';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { ConversationState, Message, MessageRole } from './types';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { MessageInput } from './components/MessageInput';
-import { ChatInterface } from './components/ChatInterface';
+import { ChatInterface } from './components/chat/ChatInterface';
 import { LeftPanel } from './components/LeftPanel';
 import { ChatHeader } from './components/ChatHeader';
 import { WebcamCapture } from './components/WebcamCapture';
-import axios from 'axios';
-// import { TestFileUpload } from './components/TestFileUpload';
+import { useChat } from './hooks/useChat';
+import { useFileUpload } from './hooks/useFileUpload';
+import { useApplicationData } from './hooks/useApplicationData';
+import { colors, borderRadius } from './styles/constants';
+import { ChatService } from './services/chatService';
 
 function App() {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [currentState, setCurrentState] = useState<ConversationState>(ConversationState.INITIAL);
-  const [sessionId] = useState<string>(() => `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+  const [sessionId] = useState<string>(() => {
+    // Check for existing session in localStorage
+    const savedSessionId = localStorage.getItem('tapTapO_sessionId');
+    const savedTimestamp = localStorage.getItem('tapTapO_timestamp');
+    
+    // Reuse session if it's less than 24 hours old
+    if (savedSessionId && savedTimestamp) {
+      const elapsed = Date.now() - parseInt(savedTimestamp);
+      const twentyFourHours = 24 * 60 * 60 * 1000;
+      
+      if (elapsed < twentyFourHours) {
+        console.log('Restoring existing session:', savedSessionId);
+        return savedSessionId;
+      }
+    }
+    
+    // Create new session
+    const newSessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    localStorage.setItem('tapTapO_sessionId', newSessionId);
+    localStorage.setItem('tapTapO_timestamp', Date.now().toString());
+    console.log('Created new session:', newSessionId);
+    return newSessionId;
+  });
   const [chatStarted, setChatStarted] = useState(false);
   const [showWebcam, setShowWebcam] = useState(false);
-  const [applicationData, setApplicationData] = useState({
-    cardName: 'TapTapO Card',
-    userName: '',
-    userType: '',
-    birthDate: '',
-    email: '',
-    applicationId: ''
-  });
-  const chatService = useRef(new ChatService());
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isRestoringSession, setIsRestoringSession] = useState(true);
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatService = useRef(new ChatService());
+
+  const { applicationData, updateApplicationData } = useApplicationData();
+  
+  const { 
+    messages, 
+    currentState, 
+    isLoading, 
+    sendMessage, 
+    fetchStateMessage,
+    addMessage, 
+    startChat,
+    setCurrentState,
+    setAllMessages 
+  } = useChat({
+    sessionId,
+    onStateChange: (state) => {
+      console.log('State changed:', state);
+    },
+    onApplicationDataUpdate: updateApplicationData
+  });
+
+  const handleUploadComplete = useCallback((response: any) => {
+    setCurrentState(response.next_state);
+    
+    // Handle automatic progression to next state
+    if (response.next_state && !response.requires_file_upload) {
+      setTimeout(() => {
+        fetchStateMessage(response.next_state);
+      }, 1000);
+    }
+  }, [setCurrentState]); // Remove fetchStateMessage from dependencies
+
+  const { 
+    isUploading, 
+    fileInputRef, 
+    handleFileSelect, 
+    uploadWebcamImage,
+    triggerFileInput 
+  } = useFileUpload({
+    sessionId,
+    onUploadComplete: handleUploadComplete,
+    onMessage: addMessage,
+    onApplicationDataUpdate: updateApplicationData
+  });
+
+  // Restore session on mount
+  useEffect(() => {
+    const checkSession = async () => {
+      try {
+        const sessionStatus = await chatService.current.getSessionStatus(sessionId);
+        
+        if (sessionStatus.session_exists && sessionStatus.chat_started) {
+          setChatStarted(true);
+          
+          // Also restore the current state and application data
+          if (sessionStatus.current_state) {
+            // Backend returns lowercase state values that match our enum values
+            setCurrentState(sessionStatus.current_state as ConversationState);
+          }
+          
+          if (sessionStatus.application_data) {
+            updateApplicationData(sessionStatus.application_data);
+          }
+          
+          // Force re-initialization of chat to ensure messages are loaded
+          if (messages.length === 0 && sessionStatus.message_history?.length > 0) {
+            const restoredMessages: Message[] = sessionStatus.message_history.map((historyMsg: any) => ({
+              role: historyMsg.role === 'user' ? MessageRole.USER : MessageRole.ASSISTANT,
+              content: historyMsg.content,
+              timestamp: new Date(historyMsg.timestamp),
+              requiresFileUpload: historyMsg.requires_file_upload,
+              fileUploadType: historyMsg.file_upload_type,
+              conversationState: historyMsg.conversation_state as ConversationState,
+              options: historyMsg.options
+            }));
+            
+            setAllMessages(restoredMessages);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to check session:', error);
+      } finally {
+        setIsRestoringSession(false);
+      }
+    };
+
+    checkSession();
+  }, [sessionId, messages.length, setCurrentState, updateApplicationData, setAllMessages]);
 
   useEffect(() => {
     if (chatContainerRef.current) {
@@ -40,49 +139,7 @@ function App() {
 
   const handleStartChat = async (choice: string) => {
     setChatStarted(true);
-    const userMessage: Message = {
-      role: MessageRole.USER,
-      content: choice,
-      timestamp: new Date()
-    };
-    setMessages([userMessage]);
-    setIsLoading(true);
-
-    try {
-      const response = await chatService.current.sendMessage(choice, sessionId, currentState);
-      console.log('Response from backend:', response);
-      
-      const assistantMessage: Message = {
-        role: MessageRole.ASSISTANT,
-        content: response.message,
-        timestamp: new Date(),
-        options: response.options,
-        requiresFileUpload: response.requires_file_upload,
-        fileUploadType: response.file_upload_type
-      };
-      console.log('Assistant message:', assistantMessage);
-
-      setMessages(prev => [...prev, assistantMessage]);
-      setCurrentState(response.next_state);
-      console.log('New state:', response.next_state);
-      
-      // Update application data based on user choice
-      if (currentState === ConversationState.INITIAL && (choice === '내국인' || choice === 'Chinese')) {
-        setApplicationData(prev => ({ ...prev, userType: choice }));
-      }
-    } catch (error: any) {
-      console.error('Failed to send message:', error);
-      console.error('Error details:', error.response?.data || error.message);
-      const errorDetail = error.response?.data?.detail || error.message || '알 수 없는 오류';
-      const errorMessage: Message = {
-        role: MessageRole.ASSISTANT,
-        content: `죄송합니다. 오류가 발생했습니다: ${errorDetail}. 다시 시도해주세요.`,
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, errorMessage]);
-    } finally {
-      setIsLoading(false);
-    }
+    await startChat(choice);
   };
 
   const handleSendMessage = async (message: string) => {
@@ -92,200 +149,49 @@ function App() {
       return;
     }
 
-    const userMessage: Message = {
-      role: MessageRole.USER,
-      content: message,
-      timestamp: new Date()
-    };
-
-    setMessages(prev => [...prev, userMessage]);
-    setIsLoading(true);
-
     try {
-      const response = await chatService.current.sendMessage(message, sessionId, currentState);
-      
-      const assistantMessage: Message = {
-        role: MessageRole.ASSISTANT,
-        content: response.message,
-        timestamp: new Date(),
-        options: response.options,
-        requiresFileUpload: response.requires_file_upload,
-        fileUploadType: response.file_upload_type
-      };
-
-      setMessages(prev => [...prev, assistantMessage]);
-      setCurrentState(response.next_state);
+      const response = await sendMessage(message);
       
       // If file upload is required, trigger file input
       if (response.requires_file_upload) {
-        setTimeout(() => fileInputRef.current?.click(), 500);
+        setTimeout(() => triggerFileInput(), 500);
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error('Failed to send message:', error);
-      console.error('Error details:', error.response?.data || error.message);
-      const errorDetail = error.response?.data?.detail || error.message || '알 수 없는 오류';
-      const errorMessage: Message = {
-        role: MessageRole.ASSISTANT,
-        content: `죄송합니다. 오류가 발생했습니다: ${errorDetail}. 다시 시도해주세요.`,
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, errorMessage]);
-    } finally {
-      setIsLoading(false);
     }
   };
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    setIsUploading(true);
     const latestMessage = messages[messages.length - 1];
     const fileType = latestMessage.fileUploadType || '';
-
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('file_type', fileType);
-
-    try {
-      const response = await axios.post(`http://localhost:8000/upload/${sessionId}`, formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-
-      // Add upload confirmation message with image preview
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const uploadMessage: Message = {
-          role: MessageRole.USER,
-          content: '',
-          timestamp: new Date(),
-          uploadedFile: file,
-          userUpload: {
-            message: fileType === 'id_card' ? '신분증을 업로드했습니다.' : `${fileType} 파일을 업로드했습니다.`,
-            imageUrl: reader.result as string,
-            imageAlt: file.name
-          }
-        };
-        setMessages(prev => [...prev, uploadMessage]);
-      };
-      reader.readAsDataURL(file);
-
-      // Add assistant response
-      const assistantMessage: Message = {
-        role: MessageRole.ASSISTANT,
-        content: response.data.message,
-        timestamp: new Date(),
-        requiresFileUpload: response.data.requires_file_upload,
-        fileUploadType: response.data.file_upload_type
-      };
-      setMessages(prev => [...prev, assistantMessage]);
-      setCurrentState(response.data.next_state);
-      
-      // Update application data if name was extracted
-      if (response.data.message.includes('님의 신분증이 확인되었습니다')) {
-        const nameMatch = response.data.message.match(/(.+)님의 신분증이 확인되었습니다/);
-        if (nameMatch && nameMatch[1]) {
-          setApplicationData(prev => ({ ...prev, userName: nameMatch[1] }));
-        }
-        
-        // Extract birth date if present (now in full year format)
-        const birthMatch = response.data.message.match(/생년월일: (\d{4})년 (\d{2})월 (\d{2})일/);
-        if (birthMatch) {
-          const fullYear = birthMatch[1];
-          const birthDate = `${fullYear}${birthMatch[2]}${birthMatch[3]}`; // Store as YYYYMMDD
-          setApplicationData(prev => ({ ...prev, birthDate: birthDate }));
-        }
-      }
-
-      // Handle automatic progression to next state (especially for face auth after ID upload)
-      if (response.data.next_state && !response.data.requires_file_upload) {
-        setTimeout(() => {
-          handleSendMessage('');
-        }, 1000);
-      }
-    } catch (error) {
-      console.error('Failed to upload file:', error);
-      const errorMessage: Message = {
-        role: MessageRole.ASSISTANT,
-        content: '파일 업로드 중 오류가 발생했습니다. 다시 시도해주세요.',
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, errorMessage]);
-    } finally {
-      setIsUploading(false);
-      // Reset file input
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    }
+    await handleFileSelect(event, fileType);
   };
 
   const handleWebcamCapture = async (imageBlob: Blob) => {
     setShowWebcam(false);
-    setIsUploading(true);
-
-    const formData = new FormData();
-    formData.append('file', imageBlob, 'selfie.jpg');
-    formData.append('file_type', 'selfie');
-
-    try {
-      const response = await axios.post(`http://localhost:8000/upload/${sessionId}`, formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-
-      // Add upload confirmation message with image preview
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const uploadMessage: Message = {
-          role: MessageRole.USER,
-          content: '',
-          timestamp: new Date(),
-          userUpload: {
-            message: '웹캠으로 촬영한 사진입니다.',
-            imageUrl: reader.result as string,
-            imageAlt: 'selfie.jpg'
-          }
-        };
-        setMessages(prev => [...prev, uploadMessage]);
-      };
-      reader.readAsDataURL(imageBlob);
-
-      // Add assistant response
-      const assistantMessage: Message = {
-        role: MessageRole.ASSISTANT,
-        content: response.data.message,
-        timestamp: new Date(),
-        requiresFileUpload: response.data.requires_file_upload,
-        fileUploadType: response.data.file_upload_type
-      };
-      setMessages(prev => [...prev, assistantMessage]);
-      setCurrentState(response.data.next_state);
-
-      // Handle automatic progression to next state
-      if (response.data.next_state && !response.data.requires_file_upload) {
-        setTimeout(() => {
-          handleSendMessage('');
-        }, 1000);
-      }
-    } catch (error) {
-      console.error('Failed to upload webcam image:', error);
-      const errorMessage: Message = {
-        role: MessageRole.ASSISTANT,
-        content: '사진 업로드 중 오류가 발생했습니다. 다시 시도해주세요.',
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, errorMessage]);
-    } finally {
-      setIsUploading(false);
-    }
+    await uploadWebcamImage(imageBlob);
   };
 
+  // Show loading while restoring session
+  if (isRestoringSession) {
+    return (
+      <div 
+        className="flex justify-center items-center w-screen h-screen p-0 md:p-4"
+        style={{ backgroundColor: '#f3f4f6' }}
+      >
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">세션을 복원하는 중... / 正在恢复会话...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex justify-center items-center w-screen h-screen bg-gray-100 dark:bg-gray-900 p-0 md:p-4">
+    <div 
+      className="flex justify-center items-center w-screen h-screen p-0 md:p-4"
+      style={{ backgroundColor: '#f3f4f6' }}
+    >
       {!chatStarted ? (
         <div className="w-full h-full bg-gradient-to-b from-purple-50 to-purple-100 flex items-center justify-center px-4">
           <div className="w-full max-w-4xl">
@@ -293,7 +199,10 @@ function App() {
           </div>
         </div>
       ) : (
-        <div className="w-full h-full md:max-w-7xl md:h-[90vh] md:max-h-[850px] md:rounded-[20px] shadow-lg flex flex-col md:flex-row overflow-hidden bg-white dark:bg-gray-800">
+        <div 
+          className="w-full h-full md:max-w-7xl md:h-[90vh] md:max-h-[850px] shadow-lg flex flex-col md:flex-row overflow-hidden bg-white"
+          style={{ borderRadius: window.innerWidth >= 768 ? borderRadius.xl : 0 }}
+        >
           {/* Left Panel */}
           <LeftPanel currentState={currentState} applicationData={applicationData} />
           
@@ -339,7 +248,20 @@ function App() {
         <div className="fixed top-4 right-4 z-50">
           <button
             onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-white text-[#5D5FEF] border border-[#5D5FEF] rounded-lg hover:bg-[#5D5FEF] hover:text-white transition-colors font-semibold text-sm shadow-lg"
+            className="px-4 py-2 bg-white border font-semibold text-sm shadow-lg transition-colors"
+            style={{ 
+              color: colors.primary,
+              borderColor: colors.primary,
+              borderRadius: borderRadius.md
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = colors.primary;
+              e.currentTarget.style.color = 'white';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = 'white';
+              e.currentTarget.style.color = colors.primary;
+            }}
           >
             새로운 상담 시작
           </button>
