@@ -63,3 +63,6 @@ converted_images/
 uploads/
 static/
 media/
+
+backend/sessions.db
+backend/sessions.db-journal

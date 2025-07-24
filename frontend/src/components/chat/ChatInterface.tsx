@@ -5,6 +5,7 @@ import { LoadingIndicator } from './LoadingIndicator';
 import { colors } from '../../styles/constants';
 
 interface ChatInterfaceProps {
+  customerName: string | any;
   messages: Message[];
   isLoading: boolean;
   isUploading: boolean;
@@ -12,16 +13,15 @@ interface ChatInterfaceProps {
 }
 
 export const ChatInterface: React.FC<ChatInterfaceProps> = ({ 
+  customerName,
   messages, 
   isLoading, 
   isUploading, 
   onOptionClick 
 }) => {
   return (
-    <div 
-      className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"
-      style={{ backgroundColor: colors.background }}
-    >
+    <div className="message-list">
+    {/* <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4" style={{ backgroundColor: colors.background }} >
       {messages.length === 0 && (
         <div className="flex items-center justify-center h-full">
           <div className="text-center">
@@ -39,11 +39,12 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             <p className="text-gray-500">대화를 시작해보세요!</p>
           </div>
         </div>
-      )}
+      )} */}
       
       {messages.map((message, index) => (
         <MessageItem 
           key={index} 
+          customerName={customerName}
           message={message} 
           onOptionClick={onOptionClick}
         />

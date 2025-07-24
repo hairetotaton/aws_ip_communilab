@@ -19,59 +19,35 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onStart }) => {
     onStart(keyword);
   };
 
+  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') {
+          onStart(inputText);
+      }
+  };    
+    
   return (
-    <div className="w-full space-y-8">
-      {/* Welcome Message */}
-      <h2 className="text-2xl md:text-3xl lg:text-4xl font-medium text-center text-purple-600">
-        안녕하세요! 저는 카드신청 AI 입니다.
-      </h2>
-
-      {/* Input Section */}
-      <div className="space-y-4">
-        {/* Search Input */}
-        <div className="relative bg-white rounded-full shadow-sm">
-          <form onSubmit={handleSubmit}>
-            <input
-              type="text"
-              placeholder="고객님의 카드 신청을 도와드리겠습니다. 어떤 언어로 진행하시겠어요? "
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              className="w-full px-5 py-6 pr-16 text-sm md:text-base rounded-full border-gray-200 focus:border-purple-400 focus:ring-purple-400 focus:outline-none"
-            />
-            <div className="absolute right-2 top-1/2 -translate-y-1/2">
-              <button 
-                type="submit"
-                className="p-2 bg-purple-600 hover:bg-purple-700 rounded-full transition-colors"
-                disabled={!inputText.trim()}
-              >
-                <SendIcon />
-              </button>
+    <>
+            <div className="page_top_rectangle">
+                <div className="logo_title">카드신청 AI</div>
             </div>
-          </form>
-        </div>
+            
+            <div className="wecome_page_background">
+                <div className="welcome_page_foreground">
+                    <div className="welcome_message">안녕하세요! 저는 카드신청 AI 입니다.</div>
+                    <div className="help_div_box">
+                        <input type="text" onKeyDown={handleKeyPress} placeholder="고객님의 카드 신청을 도와드리겠습니다. 어떤 언어로 진행하시겠어요?" onChange={(e)=>setInputText(e.target.value)}></input>
+                        <div className="send_div_box" onClick={handleSubmit}><SendIcon className="filled-content-send"  /></div>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'center', marginTop: '10px' }}>
+                        <div className="nation_div_box" onClick={() => handleKeywordClick('한국인')}>한국어</div>
+                        <div className="nation_div_box" onClick={() => handleKeywordClick('English')}>English</div>
+                        <div className="nation_div_box" onClick={() => handleKeywordClick('中文')}>中文</div>
+                    </div>
+                </div>
+            </div>
+      
+    </>
 
-        {/* Language Buttons */}
-        <div className="flex gap-3 justify-center">
-          <button
-            onClick={() => handleKeywordClick('한국인')}
-            className="px-8 py-5 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-full text-sm md:text-base font-medium transition-all"
-          >
-            대한민국
-          </button>
-          <button
-            onClick={() => handleKeywordClick('English')}
-            className="px-8 py-5 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-full text-sm md:text-base font-medium transition-all"
-          >
-            English
-          </button>
-          <button
-            onClick={() => handleKeywordClick('中文')}
-            className="px-8 py-5 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-full text-sm md:text-base font-medium transition-all"
-          >
-            Chinese
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+
+);
 };

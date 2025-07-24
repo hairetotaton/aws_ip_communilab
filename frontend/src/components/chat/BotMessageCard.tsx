@@ -30,13 +30,13 @@ export const BotMessageCard: React.FC<BotMessageCardProps> = ({ message, onOptio
   
   // Temporary debug logging
   if (message.content.includes('본인 확인') || message.content.includes('사진')) {
-    console.log('🔍 Face Auth Debug:', {
-      content: message.content,
-      isStage2FaceAuth,
-      requiresFileUpload: message.requiresFileUpload,
-      fileUploadType: message.fileUploadType,
-      shouldShowOptions: isStage2FaceAuth
-    });
+    // console.log('🔍 Face Auth Debug:', {
+    //   content: message.content,
+    //   isStage2FaceAuth,
+    //   requiresFileUpload: message.requiresFileUpload,
+    //   fileUploadType: message.fileUploadType,
+    //   shouldShowOptions: isStage2FaceAuth
+    // });
   }
   
   if (isStage1Welcome) {
@@ -98,26 +98,26 @@ const Stage1WelcomeCard: React.FC<{ message: Message }> = ({ message }) => {
   }
   
   return (
-    <div className="flex items-start gap-3">
+    <div className="message-bubble-container ai">
       <BotAvatar />
-      <div className="flex-1 space-y-4">
+      <div className="message-content-wrapper ai space-y-4">
         {/* System Introduction Message */}
         {hasSystemIntro && systemIntro && (
           <div 
-            className="border rounded-lg p-4 bg-gradient-to-br from-purple-50 to-blue-50 animate-fadeIn"
+            className="message-bubble ai"
             style={{ 
               borderColor: colors.primaryBorder,
               borderRadius: borderRadius.lg,
               animation: 'fadeIn 0.5s ease-in'
             }}
           >
-            <p className="text-sm text-gray-800 whitespace-pre-wrap">{systemIntro}</p>
+            <p className="message-text">{systemIntro}</p>
           </div>
         )}
         
         {/* Card Display */}
         <div 
-          className="border rounded-lg p-4 bg-white animate-fadeIn"
+          className="message-bubble ai"
           style={{ 
             borderColor: colors.primaryBorder,
             borderRadius: borderRadius.lg,
@@ -125,13 +125,13 @@ const Stage1WelcomeCard: React.FC<{ message: Message }> = ({ message }) => {
             animationFillMode: 'backwards'
           }}
         >
-          <div className="flex gap-4">
+          <div className="message-text flex gap-4">
             <div className="w-24 h-16 bg-gradient-to-br from-purple-100 to-blue-100 rounded flex items-center justify-center">
               <span className="text-sm font-bold text-gray-700">taptap O</span>
             </div>
             <div className="flex-1">
               <h4 className="font-bold text-gray-800">taptap O 카드</h4>
-              <p className="text-sm text-gray-600">데일리 할인 카드</p>
+              <p className="text-xs text-gray-600">데일리 할인 카드</p>
               <p className="text-xs mt-1" style={{ color: colors.primaryLighter }}>연회비 1만원</p>
             </div>
           </div>
@@ -139,18 +139,18 @@ const Stage1WelcomeCard: React.FC<{ message: Message }> = ({ message }) => {
         
         {/* ID Upload Message */}
         <div 
-          className="text-gray-800 animate-fadeIn"
+          className="message-bubble ai animate-fadeIn"
           style={{
             animationDelay: hasSystemIntro ? '0.8s' : '0.3s',
             animationFillMode: 'backwards'
           }}
         >
-          <p className="text-sm whitespace-pre-wrap">{idUploadMessage || '신분증 사진을 먼저 업로드 해주세요'}</p>
+          <p className="message-text text-sm whitespace-pre-wrap">{idUploadMessage || '신분증 사진을 먼저 업로드 해주세요'}</p>
         </div>
         
         {/* Accepted IDs */}
         <div 
-          className="border rounded-lg p-4 bg-white animate-fadeIn"
+          className="message-bubble ai animate-fadeIn"
           style={{ 
             borderColor: colors.primaryBorder,
             borderRadius: borderRadius.lg,
@@ -158,8 +158,8 @@ const Stage1WelcomeCard: React.FC<{ message: Message }> = ({ message }) => {
             animationFillMode: 'backwards'
           }}
         >
-          <p className="text-sm font-semibold text-gray-800 mb-2">인정되는 신분증:</p>
-          <ul className="text-sm text-gray-600 space-y-1">
+          <p className="message-text font-semibold text-gray-800 mb-2" style={{ marginBottom: '0.5rem' }}>인정되는 신분증:</p>
+          <ul className="message-text text-gray-600 space-y-1">
             <li>• 주민등록증</li>
             <li>• 운전면허증</li>
             <li>• 여권</li>
@@ -188,17 +188,17 @@ const Stage1WelcomeCard: React.FC<{ message: Message }> = ({ message }) => {
 };
 
 const Stage2FaceAuthCard: React.FC<{ message: Message; onOptionClick: (option: string) => void }> = ({ message, onOptionClick }) => (
-  <div className="flex items-start gap-3">
+  <div className="message-bubble-container">
     <BotAvatar />
-    <div className="flex-1 space-y-4">
+    <div className="message-content-wrapper ai space-y-4">
       <div 
-        className="border rounded-lg p-4 bg-white"
+        className="message-bubble aiborder rounded-lg p-4 bg-white"
         style={{ 
           borderColor: colors.primaryBorder,
           borderRadius: borderRadius.lg 
         }}
       >
-        <p className="text-sm text-gray-800 whitespace-pre-wrap">{message.content}</p>
+        <p className="message-text text-sm text-gray-800 whitespace-pre-wrap">{message.content}</p>
       </div>
       
       <div 
@@ -229,7 +229,7 @@ const Stage2FaceAuthCard: React.FC<{ message: Message; onOptionClick: (option: s
               </svg>
             </div>
             <div className="text-left">
-              <p className="font-medium">웹캠으로 촬영하기</p>
+              <p className="message-text">웹캠으로 촬영하기</p>
               <p className="text-xs text-gray-500">실시간으로 사진을 촬영합니다</p>
             </div>
           </button>
@@ -251,7 +251,7 @@ const Stage2FaceAuthCard: React.FC<{ message: Message; onOptionClick: (option: s
               </svg>
             </div>
             <div className="text-left">
-              <p className="font-medium">파일 업로드하기</p>
+              <p className="message-text">파일 업로드하기</p>
               <p className="text-xs text-gray-500">갤러리에서 사진을 선택합니다</p>
             </div>
           </button>
@@ -270,17 +270,17 @@ const RegularBotMessage: React.FC<{ message: Message; onOptionClick: (option: st
   const isSelfieUpload = message.requiresFileUpload && message.fileUploadType === 'selfie';
   
   return (
-    <div className="flex items-start gap-3">
+    <div className="message-bubble-container ai flex items-start gap-3">
       <BotAvatar />
-      <div className="flex-1">
+      <div className="message-content-wrapper flex-1">
         <div 
-          className="border rounded-lg p-4 bg-white"
+          className="`message-bubble border rounded-lg p-4 bg-white"
           style={{ 
             borderColor: colors.primaryBorder,
             borderRadius: borderRadius.lg 
           }}
         >
-          <p className="text-sm text-gray-800 whitespace-pre-wrap">{message.content}</p>
+          <p className="message-text whitespace-pre-wrap">{message.content}</p>
         </div>
         
         {message.requiresFileUpload && !isSelfieUpload && (
@@ -311,7 +311,7 @@ const RegularBotMessage: React.FC<{ message: Message; onOptionClick: (option: st
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
               </div>
-              <span className="font-medium">웹캠 사진</span>
+              <span className="message-text">웹캠 사진</span>
             </button>
             
             <button
@@ -330,7 +330,7 @@ const RegularBotMessage: React.FC<{ message: Message; onOptionClick: (option: st
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                 </svg>
               </div>
-              <span className="font-medium">사진 업로드</span>
+              <span className="message-text">사진 업로드</span>
             </button>
           </div>
         )}
@@ -341,7 +341,7 @@ const RegularBotMessage: React.FC<{ message: Message; onOptionClick: (option: st
               <button
                 key={idx}
                 onClick={() => onOptionClick(option)}
-                className="px-4 py-2 border bg-white text-gray-800 text-sm hover:bg-gray-50 transition-colors"
+                className="px-4 py-2 border bg-white message-text hover:bg-gray-50 transition-colors"
                 style={{ 
                   borderColor: colors.primaryBorder,
                   borderRadius: borderRadius.lg 
