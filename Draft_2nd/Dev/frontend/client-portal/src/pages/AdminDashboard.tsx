@@ -64,10 +64,12 @@ const AdminDashboard: React.FC = () => {
       setIsLoading(true);
       
       // Fetch dashboard data, clients, and projects in parallel
+      // Authentication token is automatically added by axios interceptors
+      // Note: axios baseURL is already '/api', so we don't need to prefix with /api
       const [dashboardResponse, clientsResponse, projectsResponse] = await Promise.all([
-        axios.get('/api/admin/dashboard'),
-        axios.get('/api/admin/clients'),
-        axios.get('/api/admin/projects')
+        axios.get('/admin/dashboard'),
+        axios.get('/admin/clients'),
+        axios.get('/admin/projects')
       ]);
       
       if (dashboardResponse.data.success) {

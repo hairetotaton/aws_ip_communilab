@@ -43,3 +43,9 @@
    - 스타일:
        - 둥근 모서리(rounded-lg), 회색 테두리(border-gray-300)를 가진 깔끔한 디자인.
        - Focus 효과: 필드 선택 시 인디고 색상의 링(ring-indigo-500)이 표시되어 사용자가 현재 입력 중인 필드를 명확히 인지할 수 있습
+       
+       
+       
+
+
+InfoPanel.tsx, SignUpForm.tsx, InputField.tsx

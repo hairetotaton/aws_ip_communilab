@@ -14,10 +14,19 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-this-in-pro
  */
 const combinedAuthMiddleware = async (req, res, next) => {
   try {
+    // Debug logging for Cloud9 environment
+    console.log('🔍 [Auth Debug] Request URL:', req.originalUrl);
+    console.log('🔍 [Auth Debug] Request Headers:', {
+      origin: req.headers.origin,
+      authorization: req.headers.authorization ? 'Bearer [TOKEN]' : 'none',
+      'user-agent': req.headers['user-agent']
+    });
+    
     // Get token from header
     const authHeader = req.headers.authorization;
     
     if (!authHeader) {
+      console.log('❌ [Auth Debug] No authorization header provided');
       return res.status(401).json({
         success: false,
         message: 'No authorization header provided'
@@ -26,6 +35,7 @@ const combinedAuthMiddleware = async (req, res, next) => {
 
     // Check if header format is correct (Bearer <token>)
     if (!authHeader.startsWith('Bearer ')) {
+      console.log('❌ [Auth Debug] Invalid header format:', authHeader.substring(0, 20));
       return res.status(401).json({
         success: false,
         message: 'Invalid authorization header format'
@@ -33,43 +43,47 @@ const combinedAuthMiddleware = async (req, res, next) => {
     }
 
     const token = authHeader.substring(7);
+    console.log('🔍 [Auth Debug] Token received, length:', token.length);
 
     // First, try to verify as Cognito token
+    let cognitoSuccess = false;
     try {
-      // Use Cognito verification
+      // Use Cognito verification by wrapping it in a promise
       await new Promise((resolve, reject) => {
-        const mockReq = { headers: { authorization: authHeader } };
-        const mockRes = {
-          status: (code) => ({
-            json: (data) => reject(new Error(data.message))
-          })
-        };
-        const mockNext = (error) => {
-          if (error) reject(error);
-          else resolve();
-        };
-        
-        verifyCognitoToken(mockReq, mockRes, mockNext).then(() => {
-          req.user = mockReq.user;
-          req.authType = 'cognito';
-          resolve();
-        }).catch(reject);
+        verifyCognitoToken(req, res, (error) => {
+          if (error) {
+            reject(error);
+          } else {
+            cognitoSuccess = true;
+            resolve();
+          }
+        });
       });
       
-      // Check if user has admin privileges (Cognito)
-      if (!req.user.isAdmin) {
-        return res.status(403).json({
-          success: false,
-          message: 'Insufficient permissions - Admin role required'
-        });
+      // If Cognito succeeded and user was properly set
+      if (cognitoSuccess && req.user) {
+        req.authType = 'cognito';
+        
+        // Check if user has admin privileges (Cognito)
+        if (!req.user.isAdmin) {
+          console.log('❌ [Auth Debug] User is not admin:', req.user.username, 'Groups:', req.user.groups);
+          return res.status(403).json({
+            success: false,
+            message: 'Insufficient permissions - Admin role required'
+          });
+        }
+        
+        console.log('✅ [Auth Debug] Cognito authentication successful!');
+        console.log('✅ [Auth Debug] User:', req.user.username, 'Admin:', req.user.isAdmin);
+        return next();
+      } else {
+        throw new Error('User not set after Cognito verification');
       }
-      
-      console.log('✅ Cognito authentication successful for user:', req.user.username);
-      return next();
       
     } catch (cognitoError) {
       // Cognito verification failed, try legacy JWT
-      console.log('Cognito verification failed, trying legacy JWT...');
+      console.log('⚠️ [Auth Debug] Cognito verification failed:', cognitoError.message);
+      console.log('🔄 [Auth Debug] Trying legacy JWT authentication...');
       
       try {
         // Verify legacy JWT token

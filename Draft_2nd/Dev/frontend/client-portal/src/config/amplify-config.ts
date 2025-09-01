@@ -14,12 +14,12 @@ export const amplifyConfig = {
       // User Pool configuration
       // Replace with your actual User Pool ID from AWS Console
       // Format: 'us-east-1_XXXXXXXXX'
-      userPoolId: import.meta.env.VITE_COGNITO_USER_POOL_ID || 'us-east-1_XXXXXXXXX',
+      userPoolId: import.meta.env.VITE_COGNITO_USER_POOL_ID || 'us-east-1_8vlHTCU13',
       
       // User Pool Client ID
       // Replace with your actual App Client ID from AWS Console
       // Format: 'XXXXXXXXXXXXXXXXXXXXXXXXXX' (26 characters)
-      userPoolClientId: import.meta.env.VITE_COGNITO_CLIENT_ID || 'XXXXXXXXXXXXXXXXXXXXXXXXXX',
+      userPoolClientId: import.meta.env.VITE_COGNITO_CLIENT_ID || '70i8q28rl6arvvh2fvgpb0jmit',
       
       // Authentication flow type
       // USER_SRP_AUTH: Secure Remote Password protocol (recommended)

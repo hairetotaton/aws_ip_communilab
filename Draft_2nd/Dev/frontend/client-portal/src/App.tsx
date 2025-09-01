@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { CognitoAuthProvider } from './contexts/CognitoAuthContext';
 import CognitoProtectedRoute from './components/CognitoProtectedRoute';
@@ -7,6 +7,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import InfoPanel from './components/InfoPanel';
 import SignUpForm from './components/SignUpForm';
 import ProjectInfoForm from './pages/ProjectInfoForm';
+import { setupAxiosDefaults } from './config/axios-config';
 
 interface ClientData {
   id: string;
@@ -76,6 +77,11 @@ const BeautifulClientPortal: React.FC = () => {
 };
 
 const App: React.FC = () => {
+  useEffect(() => {
+    // Set up axios defaults with authentication interceptors
+    setupAxiosDefaults();
+  }, []);
+
   return (
     <CognitoAuthProvider>
       <Router>

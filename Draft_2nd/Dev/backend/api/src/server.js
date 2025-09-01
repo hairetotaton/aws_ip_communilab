@@ -35,17 +35,42 @@ app.use(compression()); // 응답 압축
 app.use(morgan('combined')); // 로깅
 app.use(limiter); // Rate limiting
 
-// CORS 설정
+// CORS 설정 - Cloud9 환경 지원 추가
 const allowedOrigins = process.env.ALLOWED_ORIGINS ? 
   process.env.ALLOWED_ORIGINS.split(',') : 
   ['http://localhost:3000', 'http://localhost:5173'];
 
-app.use(cors({
-  origin: allowedOrigins,
+// CORS origin 검증 함수 - Cloud9 VFS URL 패턴 포함
+const corsOptions = {
+  origin: (origin, callback) => {
+    // 요청 origin이 없는 경우 (같은 origin 또는 Postman 등)
+    if (!origin) return callback(null, true);
+    
+    // 허용된 origin 목록에 있는 경우
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    
+    // Cloud9 VFS URL 패턴 검사
+    if (origin.includes('.vfs.cloud9.') && origin.includes('.amazonaws.com')) {
+      return callback(null, true);
+    }
+    
+    // localhost 개발 환경
+    if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
+      return callback(null, true);
+    }
+    
+    // 그 외의 경우 거부
+    callback(new Error('Not allowed by CORS'));
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-}));
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  exposedHeaders: ['Authorization']
+};
+
+app.use(cors(corsOptions));
 
 // Body parsing
 app.use(express.json({ limit: '10mb' }));

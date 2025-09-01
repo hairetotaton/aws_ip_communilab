@@ -3,13 +3,13 @@ const router = express.Router();
 const { query } = require('../config/database');
 const { authMiddleware } = require('../middleware/combinedAuth');
 
-// Protect all client routes with authentication
-router.use(authMiddleware);
+// NOTE: POST /api/clients is PUBLIC for client registration
+// GET endpoints are PROTECTED for admin access only
 
 /**
  * @route   POST /api/clients
- * @desc    Register a new client
- * @access  Protected - Requires authentication
+ * @desc    Register a new client (PUBLIC - for signup form)
+ * @access  Public
  */
 router.post('/', async (req, res) => {
   try {
@@ -67,7 +67,7 @@ router.post('/', async (req, res) => {
  * @desc    Get all clients
  * @access  Protected - Requires authentication
  */
-router.get('/', async (req, res) => {
+router.get('/', authMiddleware, async (req, res) => {
   try {
     const result = await query(`
       SELECT * FROM communilab.clients 
@@ -94,7 +94,7 @@ router.get('/', async (req, res) => {
  * @desc    Get single client by ID
  * @access  Protected - Requires authentication
  */
-router.get('/:id', async (req, res) => {
+router.get('/:id', authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
     
