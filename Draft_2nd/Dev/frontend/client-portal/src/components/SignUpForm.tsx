@@ -71,6 +71,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
       });
       
       const result: ApiResponse = await response.json();
+      console.log('API Response:', result); // Debug log
       
       if (result.success) {
         setSubmitStatus('success');
@@ -82,10 +83,16 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
           jobTitle: ''
         });
         
+        console.log('onSuccess prop:', onSuccess); // Debug log
+        console.log('result.data:', result.data); // Debug log
+        
         if (onSuccess && result.data) {
           setTimeout(() => {
+            console.log('Calling onSuccess with data:', result.data); // Debug log
             onSuccess(result.data);
           }, 1500);
+        } else {
+          console.warn('onSuccess not called - onSuccess:', !!onSuccess, 'result.data:', !!result.data);
         }
       } else {
         setSubmitStatus('error');
