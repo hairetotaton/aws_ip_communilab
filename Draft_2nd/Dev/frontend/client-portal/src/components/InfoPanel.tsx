@@ -1,3 +1,4 @@
+
 import React from 'react';
 
 const InfoPanel: React.FC = () => {
@@ -5,17 +6,17 @@ const InfoPanel: React.FC = () => {
     <div className="relative flex flex-col justify-center items-center text-left p-12 md:p-24 text-white bg-gradient-to-br from-yellow-300 via-pink-400 to-blue-500 min-h-screen">
       <div className="space-y-20">
         <div>
-          <h1 className="text-8xl font-extrabold">Communi</h1>
-          <h1 className="text-8xl font-extrabold">Lab</h1>
+          <h1 className="text-7xl md:text-8xl lg:text-9xl font-extrabold">Communi</h1>
+          <h1 className="text-7xl md:text-8xl lg:text-9xl font-extrabold">Lab</h1>
         </div>
         <ul className="space-y-4">
-          <li className="text-3xl font-medium">
+          <li className="text-2xl md:text-3xl lg:text-4xl font-medium">
             • Project Analysis
           </li>
-          <li className="text-3xl font-medium">
+          <li className="text-2xl md:text-3xl lg:text-4xl font-medium">
             • AI Matching
           </li>
-          <li className="text-3xl font-medium">
+          <li className="text-2xl md:text-3xl lg:text-4xl font-medium">
             • Recommendation
           </li>
         </ul>

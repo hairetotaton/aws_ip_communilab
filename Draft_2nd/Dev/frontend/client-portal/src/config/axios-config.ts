@@ -17,6 +17,18 @@ axiosInstance.interceptors.request.use(
     console.log('📤 [Axios Debug] Base URL:', config.baseURL);
     console.log('📤 [Axios Debug] Full URL:', config.baseURL + config.url);
     
+    // Check if this is a public endpoint that doesn't require auth
+    const publicEndpoints = ['/api/clients', '/api/projects', '/api/project-requests'];
+    const isPublicEndpoint = publicEndpoints.some(endpoint => 
+      config.url?.includes(endpoint)
+    );
+    
+    // Skip auth for public endpoints
+    if (isPublicEndpoint) {
+      console.log('🔓 [Axios Debug] Public endpoint, skipping auth:', config.url);
+      return config;
+    }
+    
     try {
       // Get the current auth session
       const session = await fetchAuthSession();
@@ -58,8 +70,14 @@ axiosInstance.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
     
+    // Check if this is a public endpoint that doesn't require auth
+    const publicEndpoints = ['/api/clients', '/api/projects', '/api/project-requests'];
+    const isPublicEndpoint = publicEndpoints.some(endpoint => 
+      originalRequest.url?.includes(endpoint)
+    );
+    
     // Handle 401 Unauthorized errors
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && !originalRequest._retry && !isPublicEndpoint) {
       originalRequest._retry = true;
       
       try {
@@ -75,8 +93,10 @@ axiosInstance.interceptors.response.use(
         }
       } catch (refreshError) {
         console.error('Token refresh failed:', refreshError);
-        // Redirect to login if refresh fails
-        window.location.href = '/admin/login';
+        // Only redirect to login for admin routes
+        if (window.location.pathname.startsWith('/admin')) {
+          window.location.href = '/admin/login';
+        }
         return Promise.reject(refreshError);
       }
     }
@@ -103,6 +123,17 @@ export const setupAxiosDefaults = () => {
   // Add request interceptor to default axios
   axios.interceptors.request.use(
     async (config) => {
+      // Check if this is a public endpoint that doesn't require auth
+      const publicEndpoints = ['/api/clients', '/api/projects', '/api/project-requests'];
+      const isPublicEndpoint = publicEndpoints.some(endpoint => 
+        config.url?.includes(endpoint)
+      );
+      
+      // Skip auth for public endpoints
+      if (isPublicEndpoint) {
+        return config;
+      }
+      
       try {
         const session = await fetchAuthSession();
         const accessToken = session.tokens?.accessToken;
@@ -123,7 +154,13 @@ export const setupAxiosDefaults = () => {
   axios.interceptors.response.use(
     (response) => response,
     async (error) => {
-      if (error.response?.status === 401 && !error.config._retry) {
+      // Check if this is a public endpoint that doesn't require auth
+      const publicEndpoints = ['/api/clients', '/api/projects', '/api/project-requests'];
+      const isPublicEndpoint = publicEndpoints.some(endpoint => 
+        error.config?.url?.includes(endpoint)
+      );
+      
+      if (error.response?.status === 401 && !error.config._retry && !isPublicEndpoint) {
         error.config._retry = true;
         
         try {
@@ -135,7 +172,10 @@ export const setupAxiosDefaults = () => {
             return axios(error.config);
           }
         } catch (refreshError) {
-          window.location.href = '/admin/login';
+          // Only redirect to login for admin routes
+          if (window.location.pathname.startsWith('/admin')) {
+            window.location.href = '/admin/login';
+          }
         }
       }
       
