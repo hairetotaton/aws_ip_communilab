@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import InfoPanel from '../components/InfoPanel';
-import SignUpForm from '../components/SignUpForm';
+import StyledInfoPanel from '../components/StyledInfoPanel';
+import StyledSignUpForm from '../components/StyledSignUpForm';
 import ProjectInfoForm from './ProjectInfoForm';
 
 interface ClientData {
@@ -61,12 +61,12 @@ const ClientPortal: React.FC = () => {
     return <ProjectInfoForm clientId={clientData?.id} onSubmit={handleProjectSubmit} />;
   }
 
-  console.log('Rendering SignUpForm');
+  console.log('Rendering StyledSignUpForm');
   return (
     <main className="min-h-screen bg-white font-sans">
       <div className="grid grid-cols-1 md:grid-cols-2 min-h-screen">
-        <InfoPanel />
-        <SignUpForm onSuccess={handleSignUpSuccess} />
+        <StyledInfoPanel />
+        <StyledSignUpForm onSuccess={handleSignUpSuccess} />
       </div>
     </main>
   );

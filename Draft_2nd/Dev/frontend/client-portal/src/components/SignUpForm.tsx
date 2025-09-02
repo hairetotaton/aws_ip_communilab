@@ -1,6 +1,4 @@
-
 import React, { useState } from 'react';
-import InputField from './InputField';
 
 interface FormData {
   name: string;
@@ -43,7 +41,6 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
 
-  // 입력값 변경 핸들러
   const handleInputChange = (field: keyof FormData, value: string) => {
     setFormData(prev => ({
       ...prev,
@@ -51,11 +48,9 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
     }));
   };
 
-  // 폼 제출 핸들러
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // 필수 필드 검증
     if (!formData.name.trim() || !formData.email.trim() || !formData.phone.trim()) {
       setErrorMessage('필수 항목을 모두 입력해주세요.');
       setSubmitStatus('error');
@@ -79,7 +74,6 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
       
       if (result.success) {
         setSubmitStatus('success');
-        // 성공 시 폼 초기화
         setFormData({
           name: '',
           email: '',
@@ -88,19 +82,10 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
           jobTitle: ''
         });
         
-        // 성공 콜백 호출
-        console.log('Success callback check:', { onSuccess: !!onSuccess, resultData: !!result.data });
         if (onSuccess && result.data) {
-          console.log('Calling onSuccess callback in 1.5 seconds...');
           setTimeout(() => {
-            console.log('Executing onSuccess callback with data:', result.data);
             onSuccess(result.data);
-          }, 1500); // 성공 메시지를 1.5초 보여준 후 이동
-        } else {
-          console.log('onSuccess callback not called. Reasons:', { 
-            hasOnSuccess: !!onSuccess, 
-            hasResultData: !!result.data 
-          });
+          }, 1500);
         }
       } else {
         setSubmitStatus('error');
@@ -116,103 +101,296 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
   };
 
   return (
-    <div className="flex flex-col justify-center items-center bg-white p-8 md:p-12">
-      <div className="w-full max-w-md space-y-8">
-        <div className="text-center">
-          <h2 className="text-4xl font-extrabold text-gray-900">의뢰인 정보 입력</h2>
-          <p className="mt-3 text-base text-gray-500">
+    <div 
+      className="flex flex-col justify-center items-center bg-white min-h-[574px] md:min-h-screen"
+      style={{
+        padding: '60px 40px',
+        borderRight: '1px solid #E1E2FF'
+      }}
+    >
+      <div style={{ width: '358.75px' }}>
+        {/* Header */}
+        <div style={{ marginBottom: '40px' }}>
+          <h2 
+            style={{
+              fontFamily: 'Alexandria, sans-serif',
+              fontWeight: 600,
+              fontSize: '25.85px',
+              lineHeight: '100%',
+              color: '#404040',
+              marginBottom: '15px'
+            }}
+          >
+            의뢰인 정보 입력
+          </h2>
+          <p 
+            style={{
+              fontFamily: 'Roboto, sans-serif',
+              fontWeight: 400,
+              fontSize: '12px',
+              lineHeight: '16px',
+              letterSpacing: '0.4px',
+              color: '#404040'
+            }}
+          >
             최적화된 AI 추천 서비스를 받으려면 정보를 입력해 주세요.
           </p>
         </div>
-        <form className="mt-8 space-y-8" onSubmit={handleSubmit}>
-          <div className="space-y-6">
-            <InputField 
-              label="성함" 
-              placeholder="이름을 입력하세요" 
-              id="name" 
-              type="text"
-              value={formData.name}
-              onChange={(value) => handleInputChange('name', value)}
-              required
-            />
+
+        <form onSubmit={handleSubmit}>
+          {/* Form Container */}
+          <div style={{ height: '288.91px', marginBottom: '30px' }}>
             
-            <div className="space-y-4">
-              <label className="block text-sm font-bold text-gray-700">회사정보</label>
-              <div className="space-y-3">
-                <InputField 
-                  placeholder="회사명" 
-                  id="company-name" 
-                  type="text" 
-                  hideLabel={true}
+            {/* 성함 Section */}
+            <div style={{ height: '58.36px', marginBottom: '20px' }}>
+              <label 
+                style={{
+                  display: 'block',
+                  fontFamily: 'Inter, sans-serif',
+                  fontWeight: 500,
+                  fontSize: '14px',
+                  lineHeight: '140%',
+                  color: '#000000',
+                  marginBottom: '8px',
+                  height: '15.71px'
+                }}
+              >
+                성함
+              </label>
+              <input
+                id="name"
+                name="name"
+                type="text"
+                placeholder="Name"
+                value={formData.name}
+                onChange={(e) => handleInputChange('name', e.target.value)}
+                required
+                style={{
+                  width: '358.75px',
+                  height: '35.4px',
+                  padding: '0 16px',
+                  background: '#FFFFFF',
+                  border: '1px solid #D9D9D9',
+                  borderRadius: '5px',
+                  fontFamily: 'Roboto, sans-serif',
+                  fontWeight: 400,
+                  fontSize: '14px',
+                  lineHeight: '20px',
+                  letterSpacing: '0.25px',
+                  color: '#000000'
+                }}
+                className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"
+              />
+            </div>
+            
+            {/* 회사정보 Section */}
+            <div style={{ height: '99.11px', marginBottom: '20px' }}>
+              <label 
+                style={{
+                  display: 'block',
+                  fontFamily: 'Inter, sans-serif',
+                  fontWeight: 500,
+                  fontSize: '14px',
+                  lineHeight: '140%',
+                  color: '#000000',
+                  marginBottom: '8px',
+                  height: '15.71px'
+                }}
+              >
+                회사정보
+              </label>
+              <div style={{ height: '76.53px' }}>
+                <input
+                  id="company-name"
+                  name="company-name"
+                  type="text"
+                  placeholder="회사명"
                   value={formData.companyName}
-                  onChange={(value) => handleInputChange('companyName', value)}
+                  onChange={(e) => handleInputChange('companyName', e.target.value)}
+                  style={{
+                    width: '358.75px',
+                    height: '35.4px',
+                    padding: '0 16px',
+                    background: '#FFFFFF',
+                    border: '1px solid #D9D9D9',
+                    borderRadius: '5px',
+                    fontFamily: 'Roboto, sans-serif',
+                    fontWeight: 400,
+                    fontSize: '14px',
+                    lineHeight: '20px',
+                    letterSpacing: '0.25px',
+                    color: '#000000',
+                    marginBottom: '5.73px'
+                  }}
+                  className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"
                 />
-                <InputField 
-                  placeholder="직함" 
-                  id="job-title" 
-                  type="text" 
-                  hideLabel={true}
+                <input
+                  id="job-title"
+                  name="job-title"
+                  type="text"
+                  placeholder="직함"
                   value={formData.jobTitle}
-                  onChange={(value) => handleInputChange('jobTitle', value)}
+                  onChange={(e) => handleInputChange('jobTitle', e.target.value)}
+                  style={{
+                    width: '358.75px',
+                    height: '35.4px',
+                    padding: '0 16px',
+                    background: '#FFFFFF',
+                    border: '1px solid #D9D9D9',
+                    borderRadius: '5px',
+                    fontFamily: 'Roboto, sans-serif',
+                    fontWeight: 400,
+                    fontSize: '14px',
+                    lineHeight: '20px',
+                    letterSpacing: '0.25px',
+                    color: '#000000'
+                  }}
+                  className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"
                 />
               </div>
             </div>
             
-            <div className="space-y-4">
-              <label className="block text-sm font-bold text-gray-700">연락처</label>
-              <div className="space-y-3">
-                <InputField 
-                  placeholder="이메일 주소" 
-                  id="email" 
-                  type="email" 
-                  hideLabel={true}
+            {/* 연락처 Section */}
+            <div style={{ height: '98.54px' }}>
+              <label 
+                style={{
+                  display: 'block',
+                  fontFamily: 'Inter, sans-serif',
+                  fontWeight: 500,
+                  fontSize: '14px',
+                  lineHeight: '140%',
+                  color: '#000000',
+                  marginBottom: '8px',
+                  height: '15.71px'
+                }}
+              >
+                연락처
+              </label>
+              <div style={{ height: '76.53px' }}>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  placeholder="Email address"
                   value={formData.email}
-                  onChange={(value) => handleInputChange('email', value)}
+                  onChange={(e) => handleInputChange('email', e.target.value)}
                   required
+                  style={{
+                    width: '358.75px',
+                    height: '35.4px',
+                    padding: '0 16px',
+                    background: '#FFFFFF',
+                    border: '1px solid #D9D9D9',
+                    borderRadius: '5px',
+                    fontFamily: 'Roboto, sans-serif',
+                    fontWeight: 400,
+                    fontSize: '14px',
+                    lineHeight: '20px',
+                    letterSpacing: '0.25px',
+                    color: '#000000',
+                    marginBottom: '5.73px'
+                  }}
+                  className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"
                 />
-                <InputField 
-                  placeholder="휴대폰 번호 (예: 010-1234-5678)" 
-                  id="phone" 
-                  type="tel" 
-                  hideLabel={true}
+                <input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  placeholder="휴대폰 번호 숫자만 입력"
                   value={formData.phone}
-                  onChange={(value) => handleInputChange('phone', value)}
+                  onChange={(e) => handleInputChange('phone', e.target.value)}
                   required
+                  style={{
+                    width: '358.75px',
+                    height: '35.4px',
+                    padding: '0 16px',
+                    background: '#FFFFFF',
+                    border: '1px solid #D9D9D9',
+                    borderRadius: '5px',
+                    fontFamily: 'Roboto, sans-serif',
+                    fontWeight: 400,
+                    fontSize: '14px',
+                    lineHeight: '20px',
+                    letterSpacing: '0.25px',
+                    color: '#000000'
+                  }}
+                  className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"
                 />
               </div>
             </div>
           </div>
 
-          {/* 상태 메시지 표시 */}
+          {/* Status Messages */}
           {submitStatus === 'error' && (
-            <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-red-800 text-sm">{errorMessage}</p>
+            <div 
+              style={{
+                padding: '12px',
+                marginBottom: '20px',
+                borderRadius: '5px',
+                backgroundColor: '#FFE5E5',
+                border: '1px solid #FF5555',
+                color: '#CC0000',
+                fontSize: '12px',
+                fontFamily: 'Roboto, sans-serif'
+              }}
+            >
+              {errorMessage}
             </div>
           )}
           
           {submitStatus === 'success' && (
-            <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-              <p className="text-green-800 text-sm">✅ 의뢰인 정보가 성공적으로 등록되었습니다!</p>
+            <div 
+              style={{
+                padding: '12px',
+                marginBottom: '20px',
+                borderRadius: '5px',
+                backgroundColor: '#E5F5E5',
+                border: '1px solid #55CC55',
+                color: '#008800',
+                fontSize: '12px',
+                fontFamily: 'Roboto, sans-serif'
+              }}
+            >
+              ✅ 의뢰인 정보가 성공적으로 등록되었습니다!
             </div>
           )}
 
+          {/* Submit Button */}
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full flex justify-center items-center gap-2 py-3.5 px-6 bg-gradient-to-r from-indigo-500 to-blue-600 text-white font-semibold rounded-lg shadow-lg hover:from-indigo-600 hover:to-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-105"
+            className="flex justify-center items-center gap-2 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-md"
+            style={{
+              width: '356.84px',
+              height: '40.18px',
+              background: '#E7EDFF',
+              border: '2px solid #5080FF',
+              borderRadius: '5px',
+              fontFamily: 'Inter, sans-serif',
+              fontWeight: 500,
+              fontSize: '16px',
+              lineHeight: '140%',
+              color: '#1455FE',
+              cursor: isSubmitting ? 'not-allowed' : 'pointer'
+            }}
           >
-            {isSubmitting ? (
-              <>
-                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                <span>등록 중...</span>
-              </>
-            ) : (
-              <>
-                <span>계속</span>
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
-                </svg>
-              </>
+            {isSubmitting ? '처리 중...' : '계속'}
+            {!isSubmitting && (
+              <svg 
+                width="18" 
+                height="18" 
+                viewBox="0 0 18 18" 
+                fill="none" 
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path 
+                  d="M6.75 13.5L11.25 9L6.75 4.5" 
+                  stroke="#1455FE" 
+                  strokeWidth="2" 
+                  strokeLinecap="round" 
+                  strokeLinejoin="round"
+                />
+              </svg>
             )}
           </button>
         </form>
