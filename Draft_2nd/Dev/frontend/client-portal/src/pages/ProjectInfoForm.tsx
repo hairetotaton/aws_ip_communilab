@@ -29,6 +29,7 @@ const Checkbox: React.FC<CheckboxProps> = ({ id, label, name }) => (
                 type="checkbox"
                 id={id}
                 name={name}
+                value={label}
                 className="peer appearance-none h-5 w-5 bg-white rounded border border-gray-400 checked:bg-blue-600 checked:border-blue-600 focus:outline-none transition-colors"
             />
             <svg
@@ -61,6 +62,7 @@ const RadioButton: React.FC<RadioProps> = ({ id, label, name }) => (
                 type="radio"
                 id={id}
                 name={name}
+                value={label}
                 className="peer appearance-none h-5 w-5 bg-white rounded-full border border-gray-400 checked:border-blue-600 focus:outline-none transition-colors"
             />
             <div className="absolute w-2.5 h-2.5 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-600 hidden peer-checked:block"></div>
@@ -113,7 +115,11 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
     ["러시아어", "베트남어", "아랍어", "독일어", "프랑스어"]
   ];
   const experienceLevels = ["2년 이하", "3~5년", "5년~10년", "10년 이상"];
-  const dailyWorkHours = ["4시간(반나절)", "6시간(하루)", "6시간 이상(협의)"];
+  const dailyWorkHours = [
+    { value: 4, label: "4시간(반나절)" },
+    { value: 6, label: "6시간(하루)" },
+    { value: 8, label: "6시간 이상(협의)" },
+  ];
   
   const industries = [
     'IT/기술/통신', '노동/노무/인사/HR', '법률/규제/행정', '조선/해양/물류', '금융/경제/보험/회계/세무', 'IPO/IR/투자자관계/증권상장', '에너지/자원/환경/기후', '반도체/디스플레이/전자', '블록체인/가상자산/핀테크',
@@ -174,7 +180,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
       languages: formData.getAll('language'),
       industries: selectedIndustries,
       experienceLevel: formData.get('experience'),
-      dailyWorkHours: formData.get('daily_work_hours'),
+      dailyWorkHours: parseInt(formData.get('daily_work_hours') as string, 10),
       standbyTime: selectedStandbyTime,
       priorities: selectedPriorities,
       additionalRequests
@@ -389,9 +395,9 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
             <div className="flex gap-6 flex-wrap">
               {dailyWorkHours.map((hours, index) => (
                 <RadioButton 
-                  key={hours} 
+                  key={hours.value} 
                   id={`hours-${index}`} 
-                  label={hours} 
+                  label={hours.label} 
                   name="daily_work_hours" 
                 />
               ))}
