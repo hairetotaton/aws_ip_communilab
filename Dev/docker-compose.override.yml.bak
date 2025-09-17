@@ -1,0 +1,22 @@
+# Development override for Docker Compose
+version: '3.8'
+
+services:
+  backend:
+    environment:
+      - NODE_ENV=development
+      - LOG_LEVEL=debug
+    volumes:
+      - ./backend/api/src:/app/src:ro
+      - ./backend/api/public:/app/public:ro
+    command: ["npm", "run", "dev"]
+    ports:
+      - "8080:8080"
+      - "9229:9229"  # Node.js debugger port
+
+  frontend:
+    volumes:
+      - ./frontend/client-portal/src:/app/src:ro
+    command: ["npm", "run", "dev", "--", "--host"]
+    ports:
+      - "5173:5173"

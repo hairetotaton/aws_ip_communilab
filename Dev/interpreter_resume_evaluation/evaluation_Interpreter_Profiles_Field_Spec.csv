@@ -1,0 +1,10 @@
+인재(Talent)의 고유 프로필 정보를 저장하는 테이블입니다.,Unnamed: 1,Unnamed: 2,Unnamed: 3
+Field Name(제안),Data Type(제안),한국어 필드명,설명 및 규칙
+Talent_ID,INT,개인식별자 ID,시스템에 등록된 개인을 구분하는 고유 식별자. (Primary Key)
+Name,VARCHAR,이름,시스템 등록된 개인 이름
+School,VARCHAR,학교,최종 학력 (통번역대학원 등).
+Graduation_Year,INT,졸업년도,경력 산정의 기준이 되는 졸업 연도.
+Referred_By,VARCHAR,추천인,시스템에 등록된 개인을 추천한 인물 또는 경로.
+Specialization_Tags,TEXT,전문분야 태그,"의료, IT 등 표준화된 키워드를 쉼표(,)로 구분하여 저장."
+Has_Lecture_Exp,BOOLEAN,강의 경험,강의 경험 유무. (True/False)
+Has_Certificate,VARCHAR,보유 전문자격증,전문자격증 보유 시 관련 자격증 명칭 입력.(예: 미회계사 자격증)

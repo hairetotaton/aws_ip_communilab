@@ -1,0 +1,10 @@
+각 인재에 대한 개별 평가 기록을 저장하는 테이블입니다.,Unnamed: 1,Unnamed: 2,Unnamed: 3
+Field Name(제안),Data Type(제안),한국어 필드명,설명 및 규칙
+Evaluation_ID,INT,평가 ID,각 평가 기록을 구분하는 고유 식별자. (Primary Key)
+Interpreter_ID,INT,통역사 ID,평가를 특정 통역사와 연결하는 ID. (Interpreter_Profiles 테이블의 ID와 연결)
+Name,VARCHAR,이름,(신규) 수작업 시 편의성을 위한 통역사 이름.
+Project_Context,TEXT,프로젝트 정보,평가가 이루어진 프로젝트의 이름 또는 설명.
+Feedback_Source,VARCHAR,피드백 출처,피드백의 출처. ('고객사' 또는 '커뮤니랩' 중 하나)
+Feedback_Text,TEXT,피드백 원문,고객사 또는 커뮤니랩이 작성한 정성 평가 원본.
+Feedback_Rating,VARCHAR,피드백 평점,"최종 평점. ('상', '중', '하' 중 하나)"
+Evaluation_Date,DATE,평가일자,평가가 기록된 날짜 (예: YYYY-MM-DD) (자동업데이트 기능 필요)

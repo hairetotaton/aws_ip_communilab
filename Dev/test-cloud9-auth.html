@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Cloud9 Auth Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 4px;
+        }
+        .result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #5a67d8;
+        }
+        pre {
+            background: #f4f4f4;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Cloud9 Authentication Test</h1>
+        
+        <div class="test-section">
+            <h2>Current Environment</h2>
+            <div id="environment" class="info"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>Test Controls</h2>
+            <button onclick="testHealthCheck()">Test Health Check</button>
+            <button onclick="testPublicEndpoint()">Test Public Endpoint</button>
+            <button onclick="testProtectedEndpoint()">Test Protected Endpoint</button>
+            <button onclick="goToAdminLogin()">Go to Admin Login</button>
+            <button onclick="goToClientPortal()">Go to Client Portal</button>
+        </div>
+
+        <div class="test-section">
+            <h2>Test Results</h2>
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <script>
+        // Get current URL information
+        const currentUrl = window.location.href;
+        const baseUrl = window.location.origin;
+        const apiUrl = baseUrl + '/api';
+        
+        // Display environment information
+        document.getElementById('environment').innerHTML = `
+            <strong>Current URL:</strong> ${currentUrl}<br>
+            <strong>Base URL:</strong> ${baseUrl}<br>
+            <strong>API URL:</strong> ${apiUrl}<br>
+            <strong>Browser:</strong> ${navigator.userAgent}
+        `;
+
+        function addResult(message, type = 'info', data = null) {
+            const resultsDiv = document.getElementById('results');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `result ${type}`;
+            resultDiv.innerHTML = `
+                <strong>${new Date().toLocaleTimeString()}</strong> - ${message}
+                ${data ? '<pre>' + JSON.stringify(data, null, 2) + '</pre>' : ''}
+            `;
+            resultsDiv.prepend(resultDiv);
+        }
+
+        async function testHealthCheck() {
+            try {
+                addResult('Testing health check...', 'info');
+                const response = await fetch(apiUrl + '/health');
+                const data = await response.json();
+                addResult('Health check successful', 'success', data);
+            } catch (error) {
+                addResult('Health check failed: ' + error.message, 'error');
+            }
+        }
+
+        async function testPublicEndpoint() {
+            try {
+                addResult('Testing public endpoint (POST /api/clients)...', 'info');
+                const response = await fetch(apiUrl + '/clients', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        name: 'Browser Test User',
+                        email: 'browser' + Date.now() + '@test.com',
+                        phone: '010-9999-8888',
+                        companyName: 'Browser Test Co',
+                        jobTitle: 'Tester'
+                    })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    addResult('Public endpoint successful', 'success', data);
+                } else {
+                    addResult('Public endpoint returned error', 'error', data);
+                }
+            } catch (error) {
+                addResult('Public endpoint failed: ' + error.message, 'error');
+            }
+        }
+
+        async function testProtectedEndpoint() {
+            try {
+                addResult('Testing protected endpoint (GET /api/admin/dashboard) without auth...', 'info');
+                const response = await fetch(apiUrl + '/admin/dashboard');
+                const data = await response.json();
+                if (response.status === 401) {
+                    addResult('Protected endpoint correctly returned 401', 'success', data);
+                } else {
+                    addResult('Protected endpoint did not return 401', 'error', {
+                        status: response.status,
+                        data: data
+                    });
+                }
+            } catch (error) {
+                addResult('Protected endpoint test failed: ' + error.message, 'error');
+            }
+        }
+
+        function goToAdminLogin() {
+            window.location.href = baseUrl + '/admin/login';
+        }
+
+        function goToClientPortal() {
+            window.location.href = baseUrl;
+        }
+
+        // Run initial health check
+        testHealthCheck();
+    </script>
+</body>
+</html>
