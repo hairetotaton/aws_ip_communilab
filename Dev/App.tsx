@@ -8,8 +8,8 @@ interface FormFieldProps {
 }
 
 const FormField: React.FC<FormFieldProps> = ({ label, children, className = '' }) => (
-  <div className={`flex flex-col gap-2 ${className}`}>
-    <label className="font-medium text-sm text-zinc-700">
+  <div className={`flex flex-col gap-4 ${className}`}>
+    <label className="font-medium text-base text-zinc-700">
       {label}
     </label>
     {children}
@@ -29,10 +29,10 @@ const Checkbox: React.FC<CheckboxProps> = ({ id, label, name }) => (
                 type="checkbox"
                 id={id}
                 name={name}
-                className="peer appearance-none h-5 w-5 bg-white rounded border border-gray-400 checked:bg-blue-600 checked:border-blue-600 focus:outline-none transition-colors"
+                className="peer appearance-none h-6 w-6 bg-white rounded border border-gray-400 checked:bg-blue-600 checked:border-blue-600 focus:outline-none transition-colors"
             />
             <svg
-                className="absolute w-3 h-3 left-1 top-1 text-white pointer-events-none hidden peer-checked:block"
+                className="absolute w-4 h-4 left-1 top-1 text-white pointer-events-none hidden peer-checked:block"
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 24 24"
                 fill="none"
@@ -44,7 +44,7 @@ const Checkbox: React.FC<CheckboxProps> = ({ id, label, name }) => (
                 <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
         </div>
-        <label htmlFor={id} className="text-sm text-zinc-600">{label}</label>
+        <label htmlFor={id} className="text-base text-zinc-600 whitespace-nowrap">{label}</label>
     </div>
 );
 
@@ -62,11 +62,11 @@ const RadioButton: React.FC<RadioProps> = ({ id, label, name }) => (
                 type="radio"
                 id={id}
                 name={name}
-                className="peer appearance-none h-5 w-5 bg-white rounded-full border border-gray-400 checked:border-blue-600 focus:outline-none transition-colors"
+                className="peer appearance-none h-6 w-6 bg-white rounded-full border border-gray-400 checked:border-blue-600 focus:outline-none transition-colors"
             />
-            <div className="absolute w-2.5 h-2.5 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-600 hidden peer-checked:block"></div>
+            <div className="absolute w-3 h-3 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-600 hidden peer-checked:block"></div>
         </div>
-        <label htmlFor={id} className="text-sm text-zinc-600">{label}</label>
+        <label htmlFor={id} className="text-base text-zinc-600 whitespace-nowrap">{label}</label>
     </div>
 );
 
@@ -134,8 +134,8 @@ export default function App() {
     '타깃업계평가(Target Industry Fit) : 동종업계 이전 클라이언트의 피드백',
   ];
 
-  const baseControlClasses = 'w-full bg-white border border-gray-300 rounded-md p-2.5 text-sm text-zinc-800 placeholder:text-zinc-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition';
-  const dropdownTriggerClasses = 'w-full bg-white border border-gray-300 rounded-md p-2.5 text-sm text-left text-zinc-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition flex justify-between items-center';
+  const baseControlClasses = 'w-full bg-white border border-gray-300 rounded-md p-3 text-base text-zinc-800 placeholder:text-zinc-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition';
+  const dropdownTriggerClasses = 'w-full bg-white border border-gray-300 rounded-md p-3 text-base text-left text-zinc-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition flex justify-between items-center';
 
   const handleIndustrySelect = (industry: string) => {
     const isSelected = selectedIndustries.includes(industry);
@@ -184,12 +184,12 @@ export default function App() {
 
   return (
     <div className="bg-gray-50 min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-8">
-      <div className="w-full max-w-6xl mx-auto bg-white border border-gray-200/80 rounded-lg p-12">
-        <h1 className="text-3xl font-bold text-zinc-800 mb-10">프로젝트 정보 입력</h1>
-        <div className="flex flex-col lg:flex-row gap-8">
+      <div className="w-full max-w-7xl mx-auto bg-white border border-gray-200/80 rounded-lg p-16 md:p-20 lg:p-24">
+        <h1 className="text-5xl font-bold text-zinc-800 mb-16 text-left">프로젝트 정보 입력</h1>
+        <div className="flex flex-col lg:flex-row gap-12">
 
           {/* Left Column */}
-          <div className="flex-1 flex flex-col gap-6">
+          <div className="flex-1 flex flex-col gap-6 mr-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <FormField label="행사 종류">
                     <div className="relative" ref={eventTypeRef}>
@@ -199,7 +199,7 @@ export default function App() {
                             className={dropdownTriggerClasses}
                         >
                             <span className={selectedEventType === '(선택)' ? 'text-slate-400' : 'text-slate-700'}>{selectedEventType}</span>
-                            <ChevronDownIcon className="h-4 w-4 text-slate-400" />
+                            <ChevronDownIcon className="h-5 w-5 text-slate-400" />
                         </button>
                         {isEventTypeOpen && (
                             <div className="absolute z-10 w-full mt-1 bg-white border border-black/20 rounded-md shadow-lg p-2 flex flex-col gap-1">
@@ -210,7 +210,7 @@ export default function App() {
                                             setSelectedEventType(type);
                                             setIsEventTypeOpen(false);
                                         }}
-                                        className={`p-2 rounded-md cursor-pointer text-sm flex items-center gap-3 transition-colors hover:bg-gray-100
+                                        className={`p-2 rounded-md cursor-pointer text-base flex items-center gap-3 transition-colors hover:bg-gray-100
                                 ${selectedEventType === type ? 'text-[#1455FE]' : 'text-[#6B6B6B]'}
                             `}
                                     >
@@ -226,8 +226,8 @@ export default function App() {
                         )}
                     </div>
                 </FormField>
-                <FormField label="행사 날짜">
-                    <div className="relative">
+                <FormField label="행사 날짜" className="-mr-5">
+                    <div className="relative z-10 w-full" style={{ minWidth: '200px', width: '100%' }}>
                         <input
                             id="event-date"
                             type="text"
@@ -244,23 +244,31 @@ export default function App() {
                             onChange={(e) => setEventDate(e.target.value)}
                             value={eventDate}
                             className={`${baseControlClasses} pr-10`}
+                            style={{
+                                colorScheme: 'light',
+                                minWidth: '100%',
+                                width: '100%',
+                                WebkitAppearance: 'none',
+                                MozAppearance: 'textfield',
+                                maxWidth: '100%'
+                            }}
                         />
                         <label htmlFor="event-date" className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
-                           <CalendarIcon className="h-4 w-4" />
+                           <CalendarIcon className="h-5 w-5" />
                         </label>
                     </div>
                 </FormField>
              </div>
 
-            <FormField label="필요 인원">
+            <FormField label="필요 인원" className="-mr-5">
                 <div className="relative">
                   <input type="text" placeholder="숫자만 입력 가능" className={`${baseControlClasses}`} />
-                  <span className="absolute inset-y-0 right-3 flex items-center text-sm text-zinc-500">명</span>
+                  <span className="absolute inset-y-0 right-3 flex items-center text-base text-zinc-500">명</span>
                 </div>
             </FormField>
 
             <FormField label="통역종류(복수선택가능)">
-                <div className="flex flex-wrap gap-x-6 gap-y-2">
+                <div className="flex flex-wrap gap-x-8 gap-y-3">
                      {interpretationTypes.map((type) => <Checkbox key={type} id={`type-${type}`} label={type} name="interpretation_type" />)}
                 </div>
             </FormField>
@@ -268,14 +276,14 @@ export default function App() {
             <FormField label="언어(복수선택가능)">
                 <div className="flex flex-col gap-3">
                     {languages.map((row, rowIndex) => (
-                      <div key={rowIndex} className="flex flex-wrap gap-x-6 gap-y-2">
+                      <div key={rowIndex} className="grid grid-cols-5 gap-x-8 gap-y-3">
                           {row.map((lang) => <Checkbox key={lang} id={`lang-${lang}`} label={lang} name="language" />)}
                       </div>
                     ))}
                 </div>
             </FormField>
 
-            <FormField label="산업분야(최대 3개 선택가능)">
+            <FormField label="산업분야(최대 3개 선택가능)" className="-mr-5">
                 <div className="relative" ref={industryRef}>
                     <button
                         type="button"
@@ -283,10 +291,10 @@ export default function App() {
                         className={dropdownTriggerClasses}
                     >
                         <span>(선택)</span>
-                        <ChevronDownIcon className="h-4 w-4 text-slate-400" />
+                        <ChevronDownIcon className="h-5 w-5 text-slate-400" />
                     </button>
                     {isIndustryOpen && (
-                        <div className="absolute z-10 w-auto mt-1 bg-white border border-black/20 rounded-md shadow-lg p-2 flex gap-4">
+                        <div className="absolute z-10 w-auto mt-1 bg-white border border-black/20 rounded-md shadow-lg p-2 flex gap-5">
                             {industryColumns.map((column, colIndex) => (
                                 <div key={colIndex} className="flex flex-col gap-1">
                                     {column.map((industry, index) => {
@@ -295,7 +303,7 @@ export default function App() {
                                             <div
                                                 key={industry}
                                                 onClick={() => handleIndustrySelect(industry)}
-                                                className={`p-2 rounded-md cursor-pointer text-sm flex items-center gap-3 transition-colors hover:bg-gray-100 whitespace-nowrap
+                                                className={`p-2 rounded-md cursor-pointer text-base flex items-center gap-3 transition-colors hover:bg-gray-100 whitespace-nowrap
                                                     ${index === 0 && colIndex === 0 ? 'bg-gray-200/80' : ''}
                                                     ${isSelected ? 'text-[#1455FE]' : 'text-[#6B6B6B]'}
                                                 `}
@@ -317,7 +325,7 @@ export default function App() {
                 {selectedIndustries.length > 0 && (
                   <div className="flex flex-wrap gap-2 mt-2">
                     {selectedIndustries.map(industry => (
-                      <div key={industry} className="bg-blue-100/60 text-blue-800 text-sm font-medium px-3 py-1.5 rounded-md flex items-center gap-2">
+                      <div key={industry} className="bg-blue-100/60 text-blue-800 text-base font-medium px-3 py-1.5 rounded-md flex items-center gap-2">
                         <span>{industry}</span>
                         <button onClick={() => removeIndustry(industry)} className="text-blue-800 hover:text-blue-900">
                           <CloseIcon className="w-4 h-4" />
@@ -330,18 +338,18 @@ export default function App() {
           </div>
           
           {/* Divider */}
-          <div className="hidden lg:block w-px bg-gray-200 mx-4"></div>
+          <div className="hidden lg:block w-px bg-gray-300"></div>
 
           {/* Right Column */}
-          <div className="flex-1 flex flex-col gap-6">
+          <div className="flex-1 flex flex-col gap-6 ml-5">
             <FormField label="필요 경력">
-                <div className="flex flex-wrap gap-x-6 gap-y-2">
+                <div className="flex flex-wrap gap-x-8 gap-y-3">
                     {experienceLevels.map((level) => <RadioButton key={level} id={`exp-${level}`} label={level} name="experience" />)}
                 </div>
             </FormField>
             
             <FormField label="일별 통역 근무 시간">
-                <div className="flex flex-wrap gap-x-6 gap-y-2">
+                <div className="flex flex-wrap gap-x-8 gap-y-3">
                     {dailyWorkHours.map((time) => <RadioButton key={time} id={`time-${time}`} label={time} name="daily_work_hours" />)}
                 </div>
             </FormField>
@@ -353,23 +361,27 @@ export default function App() {
                         onClick={() => setIsStandbyTimeOpen(!isStandbyTimeOpen)}
                         className={dropdownTriggerClasses}
                     >
-                        <span className={selectedStandbyTime === '(선택)' ? 'text-slate-400' : 'text-slate-700'}>{selectedStandbyTime}</span>
-                        <ChevronDownIcon className="h-4 w-4 text-slate-400" />
+                        <span>{selectedStandbyTime}</span>
+                        <ChevronDownIcon />
                     </button>
                     {isStandbyTimeOpen && (
-                        <div className="absolute z-10 mt-2 w-full rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
-                            <div className="flex flex-col gap-1.5">
-                            {standbyTimes.map((time) => (
+                        <div className="absolute z-10 w-full mt-1 bg-white border border-black/20 rounded-md shadow-lg p-2 flex flex-col gap-1">
+                            {standbyTimes.map((time, index) => (
                                 <div
                                     key={time}
                                     onClick={() => {
                                         setSelectedStandbyTime(time);
                                         setIsStandbyTimeOpen(false);
                                     }}
-                                    className={`flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${selectedStandbyTime === time ? 'bg-blue-50 text-blue-600' : 'text-slate-600 hover:bg-slate-100/80'}`}
+                                    className={`p-2 rounded-md cursor-pointer text-base flex items-center gap-3 transition-colors hover:bg-gray-100
+                                        ${index === 0 ? 'bg-gray-200/80' : ''}
+                                        ${selectedStandbyTime === time ? 'text-[#1455FE]' : 'text-[#6B6B6B]'}
+                                    `}
                                 >
-                                    <div className={`flex h-3.5 w-3.5 flex-shrink-0 items-center justify-center rounded-sm border text-[9px] ${selectedStandbyTime === time ? 'border-blue-500 bg-blue-500 text-white' : 'border-slate-300 text-transparent'}`}>
-                                         {selectedStandbyTime === time && <CheckIcon className="h-2.5 w-2.5" />}
+                                    <div className={`w-3.5 h-3.5 border-[1.5px] rounded-sm flex-shrink-0 flex items-center justify-center
+                                        ${selectedStandbyTime === time ? 'border-[#1455FE] bg-[#1455FE]' : 'border-[#A3A3A3]'}
+                                    `}>
+                                         {selectedStandbyTime === time && <CheckIcon className="w-2.5 h-2.5 text-white" />}
                                     </div>
                                     <span>{time}</span>
                                 </div>
@@ -387,7 +399,7 @@ export default function App() {
                         className={dropdownTriggerClasses}
                     >
                         <span>(선택) 순위에 따라 순서대로 선택해 주세요.</span>
-                        <ChevronDownIcon className="h-4 w-4 text-slate-400" />
+                        <ChevronDownIcon className="h-5 w-5 text-slate-400" />
                     </button>
                     {isPriorityOpen && (
                         <div className="absolute z-10 w-full mt-1 bg-white border border-black/20 rounded-md shadow-lg p-2 flex flex-col gap-1">
@@ -397,7 +409,7 @@ export default function App() {
                                     <div
                                         key={priority}
                                         onClick={() => handlePrioritySelect(priority)}
-                                        className={`p-2 rounded-md cursor-pointer text-xs flex items-center gap-3 transition-colors hover:bg-gray-100
+                                        className={`p-2 rounded-md cursor-pointer text-sm flex items-center gap-3 transition-colors hover:bg-gray-100
                                             ${index === 0 ? 'bg-gray-200/80' : ''}
                                             ${isSelected ? 'text-[#1455FE]' : 'text-[#6B6B6B]'}
                                         `}
@@ -417,9 +429,9 @@ export default function App() {
                 {selectedPriorities.length > 0 && (
                   <div className="flex flex-col gap-2 mt-2">
                     {selectedPriorities.map((priority, index) => (
-                      <div key={priority} className="bg-gray-100 text-zinc-800 text-sm font-medium px-3 py-1.5 rounded-md flex items-center gap-3">
-                        <span className="bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs font-bold">{index + 1}</span>
-                        <span className="flex-1 text-xs">{priority}</span>
+                      <div key={priority} className="bg-gray-100 text-zinc-800 text-base font-medium px-3 py-1.5 rounded-md flex items-center gap-3">
+                        <span className="bg-blue-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-sm font-bold">{index + 1}</span>
+                        <span className="flex-1 text-sm">{priority}</span>
                         <button onClick={() => removePriority(priority)} className="text-gray-500 hover:text-gray-700">
                           <CloseIcon className="w-4 h-4" />
                         </button>
@@ -430,11 +442,11 @@ export default function App() {
             </FormField>
 
             <FormField label="기타 요청사항">
-                <textarea rows={5} placeholder="다른 요청 사항이 있는 경우 자유롭게 입력해 주세요." className="w-full bg-white border border-gray-300 rounded-lg p-2.5 text-sm placeholder-zinc-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition resize-none"></textarea>
+                <textarea rows={5} placeholder="다른 요청 사항이 있는 경우 자유롭게 입력해 주세요." className="w-full bg-white border border-gray-300 rounded-lg p-2.5 text-base placeholder-zinc-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition resize-none"></textarea>
             </FormField>
             
             <div className="mt-auto pt-4">
-              <button className="w-full bg-[#E7EDFF] text-[#1455FE] border-2 border-[#5080FF] font-semibold rounded-lg py-2.5 text-center hover:bg-indigo-200/80 transition duration-200">
+              <button className="w-full bg-[#E7EDFF] text-[#1455FE] border-2 border-[#5080FF] font-semibold rounded-lg py-3 text-center hover:bg-indigo-200/80 transition duration-200">
                 입력완료
               </button>
             </div>

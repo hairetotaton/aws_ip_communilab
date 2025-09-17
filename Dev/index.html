@@ -13,6 +13,51 @@
       body {
         font-family: 'Poppins', sans-serif;
       }
+
+      /* Date Picker Enhanced Styling */
+      input[type="date"] {
+        min-width: 100% !important;
+        width: 100% !important;
+        -webkit-appearance: none;
+        -moz-appearance: textfield;
+      }
+
+      input[type="date"]::-webkit-calendar-picker-indicator {
+        background: transparent;
+        bottom: 0;
+        color: transparent;
+        cursor: pointer;
+        height: auto;
+        left: 0;
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: auto;
+        min-width: 100% !important;
+      }
+
+      input[type="date"]::-webkit-datetime-edit {
+        min-width: 100% !important;
+        width: 100% !important;
+        padding: 0;
+      }
+
+      input[type="date"]::-webkit-inner-spin-button,
+      input[type="date"]::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+
+      /* Force date picker dropdown to match container width */
+      input[type="date"] {
+        position: relative;
+        z-index: 10;
+      }
+
+      input[type="date"]:focus {
+        position: relative;
+        z-index: 20;
+      }
     </style>
   <script type="importmap">
 {
