@@ -50,17 +50,12 @@ router.post('/', async (req, res) => {
         });
     }
 
-    // For the Python script, languages should be a single string like "한국어-영어"
-    // Assuming the frontend sends an array of language pairs, we'll take the first one for now.
-    // A more robust solution would handle multiple language pairs or a specific format.
-    const projectLanguage = languages[0]; 
-
     const recommendationInput = {
       eventType,
       eventDate,
       requiredPeople,
       interpretationTypes,
-      languages: projectLanguage, // Pass the single language string
+      languages,
       industries,
       experienceLevel,
       dailyWorkHours,
@@ -71,8 +66,14 @@ router.post('/', async (req, res) => {
 
     const result = await recommendInterpreters(recommendationInput);
 
-    // The Python script returns the HTML report directly in result.reportHtml
-    res.send(result.reportHtml); // Send the HTML directly
+    res.json({
+      success: true,
+      data: {
+        clientId,
+        recommendationInput,
+        ...result
+      }
+    });
     
   } catch (error) {
     console.error('추천 생성 오류:', error);
