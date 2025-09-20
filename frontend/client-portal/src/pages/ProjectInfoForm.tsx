@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import axios from '../config/axios-config'; // Assuming axios-config.ts exports a configured axios instance
+// import { useNavigate } from 'react-router-dom'; // Uncomment if using react-router-dom
 import { ChevronDownIcon, CloseIcon, CheckIcon, CalendarIcon } from '../components/Icons';
 
 interface FormFieldProps {
@@ -206,12 +208,31 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
     setSelectedDailyWorkHours(hours === selectedDailyWorkHours ? '' : hours);
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!clientId) {
       console.warn('clientId가 설정되지 않아 프로젝트 정보를 전송할 수 없습니다.');
       return;
     }
+
+    // Basic validation before sending to backend
+    if (selectedLanguages.length === 0) {
+        alert('언어를 선택해주세요.');
+        return;
+    }
+    if (selectedIndustries.length === 0) {
+        alert('산업 분야를 선택해주세요.');
+        return;
+    }
+    if (!requiredPeople || parseInt(requiredPeople, 10) <= 0) {
+        alert('필요 인원 수를 정확히 입력해주세요.');
+        return;
+    }
+    if (!additionalRequests) {
+        alert('기타 요청사항(프로젝트 상세 설명)을 입력해주세요.');
+        return;
+    }
+
     const payload = {
       clientId,
       eventName: eventName || undefined,
@@ -219,8 +240,8 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
       eventDate: eventDate || undefined,
       requiredPeople: requiredPeople ? parseInt(requiredPeople, 10) : undefined,
       interpretationTypes: selectedInterpretationTypes,
-      languages: selectedLanguages,
-      industries: selectedIndustries,
+      languages: selectedLanguages, // Send as array, backend will handle
+      industries: selectedIndustries, // Send as array, backend will handle
       experienceLevel: selectedExperienceLevel || undefined,
       dailyWorkHours: selectedDailyWorkHours || undefined,
       standbyTime: selectedStandbyTime !== '(선택)' ? selectedStandbyTime : undefined,
@@ -228,7 +249,40 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
       additionalRequests: additionalRequests || undefined
     };
 
-    onSubmit?.(payload);
+    try {
+      // Assuming axios is configured to hit the backend API
+      const response = await axios.post('/api/recommendations', payload, {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        responseType: 'text' // Expecting HTML text back
+      });
+
+      if (response.status === 200) {
+        // Store the HTML report in localStorage and navigate to a display page
+        localStorage.setItem('recommendationReportHtml', response.data);
+        // Assuming you have a router setup, e.g., with react-router-dom
+        // You would navigate to a route that displays this HTML.
+        // For now, let's just log and alert.
+        console.log('Recommendation report generated successfully. Stored in localStorage.');
+        alert('추천 보고서가 성공적으로 생성되었습니다. 다음 페이지로 이동합니다.');
+        // Example navigation (requires react-router-dom or similar)
+        // navigate('/recommendation-report'); 
+        // For now, we'll just open in a new window for demonstration
+        const newWindow = window.open('', '_blank');
+        if (newWindow) {
+          newWindow.document.write(response.data);
+          newWindow.document.close();
+        }
+      } else {
+        alert('추천 보고서 생성에 실패했습니다.');
+        console.error('Failed to generate report:', response.data);
+      }
+    } catch (error) {
+      console.error('Error submitting form:', error);
+      alert('오류가 발생했습니다. 콘솔을 확인해주세요.');
+    }
+    // onSubmit?.(payload); // This is no longer needed if we handle submission here
   };
 
 
@@ -331,7 +385,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                 </FormField>
              </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-9">
+            <div className="grid grid-cols-1 sm:grid-cols-[3fr_1fr] gap-8">
               <FormField label="행사명">
                 <input
                   type="text"
@@ -345,7 +399,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                 <div className="relative">
                   <input
                     type="text"
-                    placeholder="숫자만 입력 가능"
+                    placeholder="숫자만 입력"
                     value={requiredPeople}
                     onChange={(event) => {
                       const numericValue = event.target.value.replace(/[^0-9]/g, '');
