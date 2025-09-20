@@ -13,7 +13,7 @@ from psycopg2 import extras # For DictCursor
 warnings.filterwarnings('ignore')
 
 import faiss
-from sentence_transformers import SentenceTransformer
+from embedding import OllamaEmbeddings
 
 # Load the FAISS index and model
 # These should ideally be loaded once when the service starts
@@ -30,7 +30,7 @@ def load_faiss_index_and_model():
     if faiss_index is None:
         faiss_index = faiss.read_index(FAISS_INDEX_PATH)
     if embedding_model is None:
-        embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
+        embedding_model = OllamaEmbeddings() # Instantiate your custom embedding model
     print("FAISS index and embedding model loaded.")
 
 # Call this function once at startup
@@ -143,7 +143,7 @@ def filter_and_rank_interpreters(
         return []
 
     # Embed project description
-    project_embedding = embedding_model.encode([project_description]).astype('float32')
+    project_embedding = np.array(embedding_model.embed_query(project_description)).astype('float32').reshape(1, -1)
 
     # Filter interpreters that have an embedding in the FAISS index
     interpreters_with_embeddings = []
@@ -175,7 +175,7 @@ def filter_and_rank_interpreters(
         print("No interpreter texts to embed for similarity calculation.")
         return []
 
-    interpreter_embeddings = embedding_model.encode(interpreter_texts).astype('float32')
+    interpreter_embeddings = np.array(embedding_model.embed_documents(interpreter_texts)).astype('float32')
 
     # Calculate cosine similarity between project embedding and interpreter embeddings
     # Using numpy for dot product
