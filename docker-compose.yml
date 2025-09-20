@@ -1,0 +1,148 @@
+version: '3.8'
+
+services:
+  # Backend API Service
+  backend:
+    build:
+      context: ./backend/api
+      dockerfile: Dockerfile
+    container_name: communilab-backend
+    restart: unless-stopped
+    ports:
+      - "3001:8080"
+    environment:
+      - NODE_ENV=production
+      - PORT=8080
+      - DB_HOST=postgres-main.c6xoc3cbv9lm.us-east-1.rds.amazonaws.com
+      - DB_PORT=5432
+      - DB_NAME=communilab
+      - DB_USER=dbadmin
+      - DB_PASSWORD=PostgresAdmin2024!
+      - DB_SSL=true
+      - DB_POOL_MIN=2
+      - DB_POOL_MAX=10
+      - DB_POOL_IDLE_TIMEOUT=30000
+      - JWT_SECRET=communilab-jwt-secret-key-2024
+      - JWT_EXPIRE_TIME=24h
+      # AWS Cognito Configuration
+      - COGNITO_USER_POOL_ID=us-east-1_8vlHTCU13
+      - COGNITO_CLIENT_ID=70i8q28rl6arvvh2fvgpb0jmit
+      - AWS_REGION=us-east-1
+      - ALLOWED_ORIGINS=http://localhost:8080,http://localhost:3000,http://localhost:5173
+      - RATE_LIMIT_WINDOW_MS=900000
+      - RATE_LIMIT_MAX_REQUESTS=100
+      - LOG_LEVEL=info
+    networks:
+      - communilab-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    volumes:
+      - ./logs/backend:/app/logs
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+
+  # Frontend Client Portal Service
+  frontend:
+    build:
+      context: ./frontend/client-portal
+      dockerfile: Dockerfile
+      args:
+        VITE_COGNITO_USER_POOL_ID: us-east-1_8vlHTCU13
+        VITE_COGNITO_CLIENT_ID: 70i8q28rl6arvvh2fvgpb0jmit
+        VITE_API_URL: http://localhost:3001/api
+    container_name: communilab-frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - communilab-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    volumes:
+      - ./logs/frontend:/var/log/nginx
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
+        reservations:
+          memory: 128M
+          cpus: '0.1'
+
+  # Admin Dashboard Service - DISABLED FOR SECURITY
+  # The admin dashboard is now integrated into the React frontend on port 8080
+  # This static HTML version has been disabled to prevent unauthorized access
+  # To access admin dashboard: http://localhost:8080/admin/login
+  
+  # admin:
+  #   build:
+  #     context: ./backend/admin
+  #     dockerfile: Dockerfile
+  #   container_name: communilab-admin
+  #   restart: unless-stopped
+  #   ports:
+  #     - "8081:80"
+  #   depends_on:
+  #     backend:
+  #       condition: service_healthy
+  #   networks:
+  #     - communilab-network
+  #   environment:
+  #     - API_BASE_URL=http://backend:8080
+  #   healthcheck:
+  #     test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+  #     start_period: 30s
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         memory: 128M
+  #         cpus: '0.1'
+  #       reservations:
+  #         memory: 64M
+  #         cpus: '0.05'
+
+  # Monitoring - Portainer (선택적)
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: communilab-portainer
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    networks:
+      - communilab-network
+    profiles:
+      - monitoring
+
+networks:
+  communilab-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  portainer_data:
+    driver: local
