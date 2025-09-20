@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { query } = require('../config/database');
+const { sendNewClientNotification } = require('../services/notificationService');
 const { authMiddleware } = require('../middleware/combinedAuth');
 
 // NOTE: POST /api/clients is PUBLIC for client registration
@@ -40,6 +41,19 @@ router.post('/', async (req, res) => {
 
       const client = result.rows[0];
 
+      sendNewClientNotification({
+        id: client.id,
+        name: client.name,
+        email: client.email,
+        phone: client.phone,
+        companyName: client.company_name,
+        jobTitle: client.job_title,
+        status: client.status,
+        createdAt: client.created_at
+      }).catch((notifyError) => {
+        console.error('새 의뢰인 알림 전송 실패:', notifyError.message);
+      });
+
       res.status(201).json({
         success: true,
         message: '의뢰인 정보가 성공적으로 등록되었습니다.',
@@ -67,6 +81,10 @@ router.post('/', async (req, res) => {
         status: 'pending',
         createdAt: new Date().toISOString()
       };
+
+      sendNewClientNotification(mockClient).catch((notifyError) => {
+        console.error('새 의뢰인 알림 전송 실패 (mock):', notifyError.message);
+      });
 
       res.status(201).json({
         success: true,

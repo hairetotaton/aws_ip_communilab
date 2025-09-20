@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useCognitoAuth } from '../contexts/CognitoAuthContext';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -54,10 +54,22 @@ const AdminDashboard: React.FC = () => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const previousClientCountRef = useRef<number | null>(null);
 
   useEffect(() => {
     fetchAllData();
   }, []);
+
+  useEffect(() => {
+    if (
+      previousClientCountRef.current !== null &&
+      clients.length > previousClientCountRef.current
+    ) {
+      const diff = clients.length - previousClientCountRef.current;
+      window.alert(`새 의뢰인 ${diff}명 등록되었습니다.`);
+    }
+    previousClientCountRef.current = clients.length;
+  }, [clients]);
 
   const fetchAllData = async () => {
     try {
@@ -232,6 +244,7 @@ const AdminDashboard: React.FC = () => {
             <table className="data-table">
               <thead>
                 <tr>
+                  <th>번호</th>
                   <th>이름</th>
                   <th>전화번호</th>
                   <th>이메일</th>
@@ -242,8 +255,9 @@ const AdminDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {clients.slice(0, 10).map(client => (
+                {clients.slice(0, 10).map((client, index) => (
                   <tr key={client.id}>
+                    <td>{index + 1}</td>
                     <td>{client.name}</td>
                     <td>{client.phone}</td>
                     <td>{client.email || '-'}</td>

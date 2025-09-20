@@ -18,6 +18,8 @@ services:
     environment:
       - NODE_ENV=development
       - CHOKIDAR_USEPOLLING=true  # 파일 변경 감지
+      - ALERT_EMAIL_RECIPIENT=chcsh21@kaist.ac.kr
+      - ALERT_EMAIL_SENDER=chcsh21@kaist.ac.kr
     networks:
       - communilab-network
     command: ["node", "src/server.js"]  # nodemon 대신 node 직접 실행
