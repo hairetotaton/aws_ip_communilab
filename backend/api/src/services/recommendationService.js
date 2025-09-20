@@ -192,164 +192,107 @@ function countTypeMatches(interpreter, interpretationTypes = []) {
   return matches;
 }
 
-function recommendInterpreters(payload = {}) {
-  const {
-    eventType = '',
-    interpretationTypes = [],
-    languages = [],
-    industries = [],
-    priorities = [],
-    additionalRequests = ''
-  } = payload;
+const { exec } = require('child_process');
+const path = require('path');
 
-  const queryText = [
-    eventType,
-    industries.join(' '),
-    interpretationTypes.join(' '),
-    languages.join(' '),
-    priorities.join(' '),
-    additionalRequests
-  ]
-    .filter(Boolean)
-  .join(' ');
+const recommendInterpreters = async (recommendationInput) => {
+  return new Promise((resolve, reject) => {
+    const pythonScriptPath = path.join(__dirname, '../../ai-services/recommendation/llm_report_generator.py');
+    
+    // Extract necessary parameters from recommendationInput
+    const {
+      languages, // Assuming this is a single string like "한국어-영어"
+      industries, // Assuming this is an array of strings
+      requiredPeople,
+      additionalRequests // Use this as project_description for embedding
+    } = recommendationInput;
 
-  const queryTokens = tokenize(queryText);
-  const queryFreq = buildFrequency(queryTokens);
+    // Convert industries array to a comma-separated string for Python script
+    const industryString = industries.join(',');
 
-  let candidates = interpreterProfiles;
+    // Construct the command to execute the Python script
+    // Pass parameters as command-line arguments or environment variables
+    // For simplicity, let's pass them as command-line arguments for now.
+    // In a real-world scenario, consider a more robust IPC mechanism (e.g., HTTP API for Python service)
+    const command = `python3 ${pythonScriptPath} \
+      --project_language "${languages}" \
+      --industry_sectors "${industryString}" \
+      --required_personnel_count ${requiredPeople} \
+      --project_description "${additionalRequests}" \
+      --output_format "html"`; // Always request HTML for frontend display
 
-  if (industries.length > 0) {
-    const industryFiltered = candidates.filter((interpreter) => extractIndustryMatches(interpreter, industries).length > 0);
-    if (industryFiltered.length > 0) {
-      candidates = industryFiltered;
-    }
-  }
+    console.log(`Executing Python script: ${command}`);
 
-  if (languages.length > 0) {
-    const languageFiltered = candidates.filter((interpreter) => countLanguageMatches(interpreter, languages).length > 0);
-    if (languageFiltered.length > 0) {
-      candidates = languageFiltered;
-    }
-  }
+    exec(command, (error, stdout, stderr) => {
+      if (error) {
+        console.error(`exec error: $Failed to edit, 0 occurrences found for old_string (const recommendInterpreters = (recommendationInput) => {
+  // This is a placeholder for actual recommendation logic
+  // In a real scenario, this would involve complex algorithms
+  // and data processing.
 
-  if (interpretationTypes.length > 0) {
-    const typeFiltered = candidates.filter((interpreter) => countTypeMatches(interpreter, interpretationTypes).length > 0);
-    if (typeFiltered.length > 0) {
-      candidates = typeFiltered;
-    }
-  }
-
-  const weights = priorities.length > 0 ? PRIORITY_WEIGHTS.slice(0, priorities.length) : PRIORITY_WEIGHTS.slice(0, 3);
-  const normalizedWeights = (() => {
-    const targetWeights = priorities.length > 0 ? weights : [0.4, 0.35, 0.25];
-    const total = targetWeights.reduce((sum, value) => sum + value, 0);
-    return targetWeights.map((value) => value / total);
-  })();
-
-  const effectivePriorities = priorities.length > 0 ? priorities : [
-    '전문성(Expertise) : 주제 지식 및 전문 용어 이해도',
-    '신뢰성(Reliability) : 협업 태도, 일정 준수 능력',
-    '타깃업계평가(Target Industry Fit) : 동종업계 이전 클라이언트의 피드백'
+  // For now, let's return some dummy data based on input
+  const dummyRecommendations = [
+    { name: '통역사 A', score: 0.95, specialties: ['IT', '의료'] },
+    { name: '통역사 B', score: 0.92, specialties: ['법률', '금융'] },
+    { name: '통역사 C', score: 0.88, specialties: ['제약', '기술'] },
   ];
 
-  const scoredCandidates = candidates.map((interpreter) => {
-    const industryMatches = extractIndustryMatches(interpreter, industries);
-    const languageMatches = countLanguageMatches(interpreter, languages);
-    const typeMatches = countTypeMatches(interpreter, interpretationTypes);
-
-    const industryScore = industryMatches.length > 0
-      ? industryMatches.reduce((sum, match) => sum + match.normalizedScore, 0) / industryMatches.length
-      : industries.length > 0 ? 0 : 0.5;
-
-    const similarityScore = cosineSimilarity(interpreter.freq, queryFreq);
-
-    const experienceScore = interpreter.experienceLength / stats.maxExperienceLength;
-
-    const clientRatingScore = ratingToScore(interpreter.clientFeedbackRating);
-    const comlabRatingScore = ratingToScore(interpreter.comlabFeedbackRating);
-    const ratingScore = (clientRatingScore + comlabRatingScore) / 2;
-
-    const languageMatchScore = languages.length > 0 ? (languageMatches.length / languages.length) : 1;
-    const typeMatchScore = interpretationTypes.length > 0 ? (typeMatches.length / interpretationTypes.length) : 1;
-
-    const metrics = {
-      expertise: (industryScore + similarityScore + experienceScore) / 3,
-      accuracy: ratingScore,
-      experience: experienceScore,
-      reliability: (ratingScore + Math.min(languageMatchScore, 1)) / 2,
-      targetFit: industryScore
-    };
-
-    const priorityBreakdown = {};
-
-    const priorityScore = effectivePriorities.reduce((sum, priority, index) => {
-      const key = PRIORITY_KEY_MAP[priority];
-      if (!key || metrics[key] === undefined) {
-        priorityBreakdown[priority] = 0.5;
-        return sum + normalizedWeights[index] * 0.5;
-      }
-      const value = metrics[key];
-      priorityBreakdown[priority] = value;
-      return sum + normalizedWeights[index] * value;
-    }, 0);
-
-    const finalScore = priorityScore + 0.1 * languageMatchScore + 0.05 * typeMatchScore;
-
-    const reasons = [];
-    if (industryMatches.length > 0) {
-      reasons.push(`산업 분야 매칭: ${industryMatches.map((match) => `${match.industry}(${(match.normalizedScore * 100).toFixed(0)}%)`).join(', ')}`);
-    }
-    if (languageMatches.length > 0) {
-      reasons.push(`통역 가능 언어: ${languageMatches.join(', ')}`);
-    }
-    if (interpretationTypes.length > 0 && typeMatches.length > 0) {
-      reasons.push(`통역 유형 경험: ${typeMatches.join(', ')}`);
-    }
-    if (clientRatingScore > 0.6 || comlabRatingScore > 0.6) {
-      reasons.push(`고객/인터널 평가: ${interpreter.clientFeedbackRating || '-'}, ${interpreter.comlabFeedbackRating || '-'}`);
-    }
-
-    return {
-      talentId: interpreter.talentId,
-      name: interpreter.name,
-      score: Number(finalScore.toFixed(4)),
-      priorityScore: Number(priorityScore.toFixed(4)),
-      industryScore: Number(industryScore.toFixed(4)),
-      similarityScore: Number(similarityScore.toFixed(4)),
-      experienceScore: Number(experienceScore.toFixed(4)),
-      languageMatchScore: Number(languageMatchScore.toFixed(4)),
-      typeMatchScore: Number(typeMatchScore.toFixed(4)),
-      ratingScore: Number(ratingScore.toFixed(4)),
-      priorityBreakdown,
-      matchedIndustries: industryMatches.map((match) => match.industry),
-      matchedLanguages: languageMatches,
-      matchedInterpretationTypes: typeMatches,
-      reasons,
-      profile: {
-        education: interpreter.education,
-        workExperience: interpreter.workExperience,
-        certifications: interpreter.certifications,
-        otherDetails: interpreter.otherDetails,
-        projectContext: interpreter.projectContext,
-        clientFeedbackText: interpreter.clientFeedbackText,
-        comlabFeedbackText: interpreter.comlabFeedbackText,
-        specializationTags: interpreter.specializationTags
-      }
-    };
-  });
-
-  const sorted = scoredCandidates
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 5);
-
   return {
-    totalCandidates: interpreterProfiles.length,
-    filteredCandidates: candidates.length,
-    recommendations: sorted.slice(0, 2),
-    rankedCandidates: sorted
+    recommendations: dummyRecommendations,
+    metadata: {
+      generatedAt: new Date().toISOString(),
+      input: recommendationInput,
+    },
   };
-}
+};
 
 module.exports = {
-  recommendInterpreters
+  recommendInterpreters,
+};). Original old_string was (const recommendInterpreters = (recommendationInput) => {
+  // This is a placeholder for actual recommendation logic
+  // In a real scenario, this would involve complex algorithms
+  // and data processing.
+
+  // For now, let's return some dummy data based on input
+  const dummyRecommendations = [
+    { name: '통역사 A', score: 0.95, specialties: ['IT', '의료'] },
+    { name: '통역사 B', score: 0.92, specialties: ['법률', '금융'] },
+    { name: '통역사 C', score: 0.88, specialties: ['제약', '기술'] },
+  ];
+
+  return {
+    recommendations: dummyRecommendations,
+    metadata: {
+      generatedAt: new Date().toISOString(),
+      input: recommendationInput,
+    },
+  };
+};
+
+module.exports = {
+  recommendInterpreters,
+};) in /home/ec2-user/environment/AWS_IP_Communilab/Draft_3rd/backend/api/src/services/recommendationService.js. No edits made. The exact text in old_string was not found. Ensure you're not escaping content incorrectly and check whitespace, indentation, and context. Use read_file tool to verify.`);
+        console.error(`stderr: ${stderr}`);
+        return reject(new Error(`Python script execution failed: ${error.message}\nStderr: ${stderr}`));
+      }
+      if (stderr) {
+        console.warn(`Python script stderr: ${stderr}`);
+      }
+      
+      // The Python script is expected to return the HTML report content to stdout
+      resolve({
+        reportHtml: stdout,
+        metadata: {
+          generatedAt: new Date().toISOString(),
+          input: recommendationInput,
+          pythonStdout: stdout, // For debugging
+          pythonStderr: stderr  // For debugging
+        },
+      });
+    });
+  });
+};
+
+module.exports = {
+  recommendInterpreters,
 };
