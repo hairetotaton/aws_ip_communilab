@@ -17,6 +17,7 @@ RUN npm ci --only=production && npm cache clean --force
 # 소스 코드 복사
 COPY src/ ./src/
 COPY public/ ./public/
+COPY data/ ./data/
 
 # 환경 변수 설정
 ENV NODE_ENV=production
