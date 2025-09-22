@@ -171,9 +171,9 @@ const AdminDashboard: React.FC = () => {
     return idMap;
   }, [projectRequests, clients]);
 
-  const handleEditCode = (client: Client) => {
+  const handleEditCode = (client: Client, fallbackCode = '') => {
     setEditingClientId(client.id);
-    setEditingClientCode(client.clientCode || '');
+    setEditingClientCode((client.clientCode || fallbackCode).toUpperCase());
   };
 
   const handleCancelEdit = () => {
@@ -283,29 +283,46 @@ const AdminDashboard: React.FC = () => {
                 {paginatedClients.map((client) => {
                   const latestRequest = latestRequestByClient.get(client.id);
                   const projectId = latestRequest ? formattedProjectIds.get(latestRequest.id) : undefined;
+                  const isEditing = editingClientId === client.id;
+                  const projectIdParts = projectId ? projectId.split('-') : [];
+                  const prefix = projectIdParts.length > 1 ? projectIdParts.slice(0, -1).join('-') : projectId || '';
+                  const fallbackProjectCode = projectIdParts.length > 1 ? projectIdParts[projectIdParts.length - 1] : '';
+                  const displayCode = client.clientCode || fallbackProjectCode;
 
                   return (
                     <tr key={client.id}>
                       <td className="project-id-cell">
-                        {editingClientId === client.id ? (
-                          <div className="edit-container">
-                            <input 
-                              type="text" 
-                              value={editingClientCode}
-                              onChange={(e) => setEditingClientCode(e.target.value.toUpperCase())}
-                              className="code-input"
-                              maxLength={6}
-                              autoFocus
-                            />
-                            <button onClick={() => handleSaveCode(client.id)} className="edit-btn save">저장</button>
-                            <button onClick={handleCancelEdit} className="edit-btn cancel">취소</button>
+                        <div className={`project-id-row ${isEditing ? 'editing' : ''}`}>
+                          <div className="project-id-prefix-group">
+                            {prefix && <span className="project-id-prefix">{prefix}</span>}
+                            {prefix && <span className="project-id-sep">-</span>}
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editingClientCode}
+                                onChange={(e) => setEditingClientCode(e.target.value.toUpperCase())}
+                                className="code-inline-input"
+                                maxLength={6}
+                                placeholder="CODE"
+                                autoFocus
+                              />
+                            ) : (
+                              <span className={`project-id-code ${displayCode ? '' : 'empty'}`}>
+                                {displayCode || '-'}
+                              </span>
+                            )}
                           </div>
-                        ) : (
-                          <div className="view-container">
-                            <span>{projectId || '-'}</span>
-                            {latestRequest && <button onClick={() => handleEditCode(client)} className="edit-btn">수정</button>}
+                          <div className="code-action-group">
+                            {isEditing ? (
+                              <>
+                                <button onClick={() => handleSaveCode(client.id)} className="edit-btn save">저장</button>
+                                <button onClick={handleCancelEdit} className="edit-btn cancel">취소</button>
+                              </>
+                            ) : (
+                              <button onClick={() => handleEditCode(client, displayCode)} className="edit-btn">수정</button>
+                            )}
                           </div>
-                        )}
+                        </div>
                       </td>
                       <td>{client.name}</td>
                       <td>{client.phone}</td>
@@ -352,6 +369,7 @@ const AdminDashboard: React.FC = () => {
                 <div className="modal-row"><span className="label">근무 시간</span><span className="value">{selectedRequest.dailyWorkHours || '-'}</span></div>
                 <div className="modal-row"><span className="label">필요 인원</span><span className="value">{selectedRequest.requiredPeople ?? '-'}</span></div>
                 <div className="modal-row"><span className="label">경력</span><span className="value">{selectedRequest.experienceLevel || '-'}</span></div>
+                <div className="modal-row"><span className="label">우선순위</span>{renderList(selectedRequest.priorities)}</div>
               </div>
               <div className="modal-column">
                 <div className="modal-row"><span className="label">이메일</span><span className="value">{selectedRequest.clientEmail || '-'}</span></div>
@@ -361,7 +379,6 @@ const AdminDashboard: React.FC = () => {
                 <div className="modal-row"><span className="label">산업 분야</span>{renderList(selectedRequest.industries)}</div>
                 <div className="modal-row textarea"><span className="label">추가 요청 사항</span><span className="value">{selectedRequest.additionalRequests || '-'}</span></div>
                 <div className="modal-row"><span className="label">등록일</span><span className="value">{formatTimestamp(selectedRequest.createdAt)}</span></div>
-                <div className="modal-row"><span className="label">우선순위</span>{renderList(selectedRequest.priorities)}</div>
               </div>
             </div>
             <footer className="modal-footer"><button type="button" className="modal-close-button" onClick={closeRequestModal}>닫기</button></footer>
