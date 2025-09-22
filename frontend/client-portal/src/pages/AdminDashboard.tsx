@@ -218,6 +218,36 @@ const AdminDashboard: React.FC = () => {
     }
   };
 
+  const formattedProjectIds = useMemo(() => {
+    const idMap = new Map<string, string>();
+    if (projectRequests.length === 0 || clients.length === 0) {
+      return idMap;
+    }
+
+    // Sort all requests by date to calculate daily serial numbers
+    const sortedRequests = [...projectRequests].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+    const dailyCounts = new Map<string, number>();
+
+    sortedRequests.forEach(request => {
+      const date = new Date(request.createdAt);
+      const yyyymmdd = `${date.getFullYear()}${(date.getMonth() + 1).toString().padStart(2, '0')}${date.getDate().toString().padStart(2, '0')}`;
+      
+      const currentCount = dailyCounts.get(yyyymmdd) || 0;
+      const serialNumber = (currentCount + 1).toString().padStart(2, '0');
+      dailyCounts.set(yyyymmdd, currentCount + 1);
+
+      const client = clients.find(c => c.id === request.clientId);
+      // 요구사항: 고객사코드는 관리자가 수동 입력/수정. 초기 표시는 회사명 앞 3글자 또는 N/A로.
+      const companyCode = (client?.companyName?.substring(0, 3) || 'N/A').toUpperCase();
+      
+      const formattedId = `${yyyymmdd}-${serialNumber}-${companyCode}`;
+      idMap.set(request.id, formattedId);
+    });
+
+    return idMap;
+  }, [projectRequests, clients]);
+
   if (isLoading) {
     return (
       <div className="dashboard-loading">
@@ -302,35 +332,39 @@ const AdminDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {paginatedClients.map((client, index) => (
-                  <tr key={client.id}>
-                    <td>{(clientPage - 1) * clientsPerPage + index + 1}</td>
-                    <td>{client.name}</td>
-                    <td>{client.phone}</td>
-                    <td>{client.email || '-'}</td>
-                    <td>{client.companyName || '-'}</td>
-                    <td>{client.jobTitle || '-'}</td>
-                    <td>{new Date(client.registeredAt).toLocaleDateString('ko-KR')}</td>
-                    <td>
-                      {latestRequestByClient.has(client.id) ? (
-                        <button
-                          type="button"
-                          className="request-link"
-                          onClick={() => {
-                            const request = latestRequestByClient.get(client.id);
-                            if (request) {
-                              openRequestModal(request);
-                            }
-                          }}
-                        >
-                          요청 보기
-                        </button>
-                      ) : (
-                        <span className="request-link disabled">요청 없음</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {paginatedClients.map((client) => {
+                  const latestRequest = latestRequestByClient.get(client.id);
+                  const projectId = latestRequest ? formattedProjectIds.get(latestRequest.id) : undefined;
+
+                  return (
+                    <tr key={client.id}>
+                      <td>{projectId || '-'}</td>
+                      <td>{client.name}</td>
+                      <td>{client.phone}</td>
+                      <td>{client.email || '-'}</td>
+                      <td>{client.companyName || '-'}</td>
+                      <td>{client.jobTitle || '-'}</td>
+                      <td>{new Date(client.registeredAt).toLocaleDateString('ko-KR')}</td>
+                      <td>
+                        {latestRequest ? (
+                          <button
+                            type="button"
+                            className="request-link"
+                            onClick={() => {
+                              if (latestRequest) {
+                                openRequestModal(latestRequest);
+                              }
+                            }}
+                          >
+                            요청 보기
+                          </button>
+                        ) : (
+                          <span className="request-link disabled">요청 없음</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
             {clients.length === 0 && (
@@ -454,7 +488,11 @@ const AdminDashboard: React.FC = () => {
                 </div>
               </CardContent>
               <DialogFooter>
-                <Button variant="outline" onClick={closeRequestModal} className="px-6">
+                <Button
+                  variant="outline"
+                  onClick={closeRequestModal}
+                  className="px-[calc(theme('spacing.6')+2px)]"
+                >
                   닫기
                 </Button>
               </DialogFooter>
