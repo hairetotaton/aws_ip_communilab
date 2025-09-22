@@ -491,7 +491,7 @@ const AdminDashboard: React.FC = () => {
                 <Button
                   variant="outline"
                   onClick={closeRequestModal}
-                  className="px-[calc(theme('spacing.6')+2px)]"
+                  className="px-[calc(theme('spacing.6')+4px)]"
                 >
                   닫기
                 </Button>
