@@ -286,7 +286,7 @@ const AdminDashboard: React.FC = () => {
 
         {/* Clients List */}
         <section className="clients-section">
-          <h2>의뢰인 목록 (최근 등록)</h2>
+          <h2>의뢰인 목록</h2>
           <div className="table-container">
             <table className="data-table">
               <thead>
@@ -297,7 +297,6 @@ const AdminDashboard: React.FC = () => {
                   <th>이메일</th>
                   <th>회사명</th>
                   <th>직책</th>
-                  <th>상태</th>
                   <th>등록일</th>
                   <th>요청 내용</th>
                 </tr>
@@ -311,13 +310,6 @@ const AdminDashboard: React.FC = () => {
                     <td>{client.email || '-'}</td>
                     <td>{client.companyName || '-'}</td>
                     <td>{client.jobTitle || '-'}</td>
-                    <td>
-                      <span className={`status-badge ${client.status}`}>
-                        {client.status === 'pending' ? '대기중' : 
-                         client.status === 'approved' ? '승인됨' : 
-                         client.status === 'rejected' ? '거절됨' : client.status}
-                      </span>
-                    </td>
                     <td>{new Date(client.registeredAt).toLocaleDateString('ko-KR')}</td>
                     <td>
                       {latestRequestByClient.has(client.id) ? (

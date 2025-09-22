@@ -81,7 +81,22 @@
 }
 
 .clients-card {
-  flex-direction: row;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 18px;
+  padding: 28px 24px;
+}
+
+.clients-card .stat-icon {
+  margin: 0;
+}
+
+.clients-card .stat-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .stat-card:hover {
