@@ -3,6 +3,10 @@ import { useCognitoAuth } from '../contexts/CognitoAuthContext';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import '../styles/AdminDashboard.css';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog';
+import { Card, CardContent } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { X } from 'lucide-react';
 
 interface DashboardData {
   statistics: {
@@ -369,89 +373,106 @@ const AdminDashboard: React.FC = () => {
         {/* Admin sections trimmed per requirements */}
       </main>
 
-      {isRequestModalOpen && selectedRequest && (
-        <div className="modal-overlay" onClick={closeRequestModal}>
-          <div className="modal-content" onClick={(event) => event.stopPropagation()}>
-            <header className="modal-header">
-              <h3>프로젝트 요청 상세</h3>
-              <button type="button" className="modal-close" onClick={closeRequestModal}>
-                ×
-              </button>
-            </header>
-            <div className="modal-body">
-              <div className="modal-column">
-                <div className="modal-row">
-                  <span className="label">의뢰인</span>
-                  <span className="value">{selectedRequest.clientName || '익명'}</span>
+      <Dialog open={isRequestModalOpen && !!selectedRequest} onOpenChange={(open) => { if (!open) closeRequestModal(); }}>
+        {selectedRequest && (
+          <DialogContent className="p-0">
+            <Card className="border-none shadow-none">
+              <DialogHeader className="p-8 pb-5">
+                <div className="flex items-start justify-between gap-6">
+                  <div className="space-y-1.5">
+                    <DialogTitle>프로젝트 요청 상세</DialogTitle>
+                    <DialogDescription>
+                      {selectedRequest.clientName || '익명'} · {selectedRequest.eventType}
+                    </DialogDescription>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="rounded-full"
+                    onClick={closeRequestModal}
+                  >
+                    <X className="h-5 w-5" />
+                    <span className="sr-only">닫기</span>
+                  </Button>
                 </div>
-                <div className="modal-row">
-                  <span className="label">행사명</span>
-                  <span className="value">{selectedRequest.eventName || '-'}</span>
+              </DialogHeader>
+              <CardContent className="px-8 pb-6">
+                <div className="modal-body">
+                  <div className="modal-column">
+                    <div className="modal-row">
+                      <span className="label">의뢰인</span>
+                      <span className="value">{selectedRequest.clientName || '익명'}</span>
+                    </div>
+                    <div className="modal-row">
+                      <span className="label">행사명</span>
+                      <span className="value">{selectedRequest.eventName || '-'}</span>
+                    </div>
+                    <div className="modal-row">
+                      <span className="label">행사 날짜</span>
+                      <span className="value">{formatDate(selectedRequest.eventDate)}</span>
+                    </div>
+                    <div className="modal-row">
+                      <span className="label">대기 시간</span>
+                      <span className="value">{selectedRequest.standbyTime || '-'}</span>
+                    </div>
+                    <div className="modal-row">
+                      <span className="label">근무 시간</span>
+                      <span className="value">{selectedRequest.dailyWorkHours || '-'}</span>
+                    </div>
+                    <div className="modal-row">
+                      <span className="label">필요 인원</span>
+                      <span className="value">{selectedRequest.requiredPeople ?? '-'}</span>
+                    </div>
+                    <div className="modal-row">
+                      <span className="label">경력</span>
+                      <span className="value">{selectedRequest.experienceLevel || '-'}</span>
+                    </div>
+                    <div className="modal-row">
+                      <span className="label">우선순위</span>
+                      {renderList(selectedRequest.priorities)}
+                    </div>
+                  </div>
+                  <div className="modal-column">
+                    <div className="modal-row">
+                      <span className="label">이메일</span>
+                      <span className="value">{selectedRequest.clientEmail || '-'}</span>
+                    </div>
+                    <div className="modal-row">
+                      <span className="label">행사 종류</span>
+                      <span className="value">{selectedRequest.eventType}</span>
+                    </div>
+                    <div className="modal-row">
+                      <span className="label">언어</span>
+                      {renderList(selectedRequest.languages)}
+                    </div>
+                    <div className="modal-row">
+                      <span className="label">통역 종류</span>
+                      {renderList(selectedRequest.interpretationTypes)}
+                    </div>
+                    <div className="modal-row">
+                      <span className="label">산업 분야</span>
+                      {renderList(selectedRequest.industries)}
+                    </div>
+                    <div className="modal-row textarea">
+                      <span className="label">추가 요청 사항</span>
+                      <span className="value">{selectedRequest.additionalRequests || '-'}</span>
+                    </div>
+                    <div className="modal-row">
+                      <span className="label">등록일</span>
+                      <span className="value">{formatTimestamp(selectedRequest.createdAt)}</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="modal-row">
-                  <span className="label">행사 날짜</span>
-                  <span className="value">{formatDate(selectedRequest.eventDate)}</span>
-                </div>
-                <div className="modal-row">
-                  <span className="label">대기 시간</span>
-                  <span className="value">{selectedRequest.standbyTime || '-'}</span>
-                </div>
-                <div className="modal-row">
-                  <span className="label">근무 시간</span>
-                  <span className="value">{selectedRequest.dailyWorkHours || '-'}</span>
-                </div>
-                <div className="modal-row">
-                  <span className="label">필요 인원</span>
-                  <span className="value">{selectedRequest.requiredPeople ?? '-'}</span>
-                </div>
-                <div className="modal-row">
-                  <span className="label">경력</span>
-                  <span className="value">{selectedRequest.experienceLevel || '-'}</span>
-                </div>
-                <div className="modal-row">
-                  <span className="label">우선순위</span>
-                  {renderList(selectedRequest.priorities)}
-                </div>
-              </div>
-              <div className="modal-column">
-                <div className="modal-row">
-                  <span className="label">이메일</span>
-                  <span className="value">{selectedRequest.clientEmail || '-'}</span>
-                </div>
-                <div className="modal-row">
-                  <span className="label">행사 종류</span>
-                  <span className="value">{selectedRequest.eventType}</span>
-                </div>
-                <div className="modal-row">
-                  <span className="label">언어</span>
-                  {renderList(selectedRequest.languages)}
-                </div>
-                <div className="modal-row">
-                  <span className="label">통역 종류</span>
-                  {renderList(selectedRequest.interpretationTypes)}
-                </div>
-                <div className="modal-row">
-                  <span className="label">산업 분야</span>
-                  {renderList(selectedRequest.industries)}
-                </div>
-                <div className="modal-row textarea">
-                  <span className="label">추가 요청 사항</span>
-                  <span className="value">{selectedRequest.additionalRequests || '-'}</span>
-                </div>
-                <div className="modal-row">
-                  <span className="label">등록일</span>
-                  <span className="value">{formatTimestamp(selectedRequest.createdAt)}</span>
-                </div>
-              </div>
-            </div>
-            <footer className="modal-footer">
-              <button type="button" className="modal-close-button" onClick={closeRequestModal}>
-                닫기
-              </button>
-            </footer>
-          </div>
-        </div>
-      )}
+              </CardContent>
+              <DialogFooter>
+                <Button variant="secondary" onClick={closeRequestModal}>
+                  닫기
+                </Button>
+              </DialogFooter>
+            </Card>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 };
