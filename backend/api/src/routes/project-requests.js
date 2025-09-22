@@ -8,6 +8,7 @@ const router = express.Router();
 const projectRequestSchema = Joi.object({
   clientId: Joi.string().uuid().required(),
   eventType: Joi.string().max(100).required(),
+  eventName: Joi.string().max(200).allow('', null),
   eventDate: Joi.date().iso().optional(),
   requiredPeople: Joi.number().integer().min(0).max(50).default(0),
   interpretationTypes: Joi.array().items(Joi.string().max(50)).optional(),
@@ -67,13 +68,14 @@ router.post('/', async (req, res) => {
       // 프로젝트 요청 생성
       const projectRequestResult = await client.query(`
         INSERT INTO project_requests (
-          client_id, event_type, event_date, required_people, 
+          client_id, event_type, event_name, event_date, required_people, 
           standby_time, additional_requests
-        ) VALUES ($1, $2, $3, $4, $5, $6)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7)
         RETURNING *
       `, [
         value.clientId,
         value.eventType,
+        value.eventName || null,
         value.eventDate || null,
         value.requiredPeople,
         value.standbyTime || null,

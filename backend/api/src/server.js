@@ -16,6 +16,7 @@ const adminRoutes = require('./routes/admin');
 const clientRoutes = require('./routes/clients');
 const projectsRoutes = require('./routes/projects');
 const recommendationRoutes = require('./routes/recommendations');
+const projectRequestsRoutes = require('./routes/project-requests');
 // const setupRoutes = require('./routes/setup');
 
 const app = express();
@@ -121,6 +122,7 @@ app.use('/api/auth', authRoutes); // 기존 인증 (하드코딩)
 app.use('/api/cognito', cognitoAuthRoutes); // AWS Cognito 인증
 app.use('/api/admin', adminRoutes);
 app.use('/api/clients', clientRoutes);
+app.use('/api/project-requests', projectRequestsRoutes);
 app.use('/api/projects', projectsRoutes);
 app.use('/api/recommendations', recommendationRoutes);
 // app.use('/api/setup', setupRoutes);

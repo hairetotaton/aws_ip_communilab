@@ -24,8 +24,8 @@ router.get('/dashboard', async (req, res) => {
     const completedProjectsResult = await query("SELECT COUNT(*) FROM communilab.projects WHERE status = 'completed'");
     const completedProjects = parseInt(completedProjectsResult.rows[0].count);
 
-    const pendingClientsResult = await query("SELECT COUNT(*) FROM communilab.clients WHERE status = 'pending'");
-    const pendingRequests = parseInt(pendingClientsResult.rows[0].count);
+    const pendingRequestsResult = await query("SELECT COUNT(*) FROM communilab.project_requests WHERE status = 'pending'");
+    const pendingRequests = parseInt(pendingRequestsResult.rows[0].count);
 
     // Fetch recent activities
     const activitiesResult = await query(`
@@ -78,6 +78,88 @@ router.get('/dashboard', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to fetch dashboard data'
+    });
+  }
+});
+
+/**
+ * @route   GET /api/admin/project-requests
+ * @desc    Get project request submissions
+ * @access  Private (Admin only)
+ */
+router.get('/project-requests', async (req, res) => {
+  try {
+    const result = await query(`
+      SELECT 
+        id,
+        client_id,
+        client_name,
+        client_email,
+        company_name,
+        event_type,
+        event_name,
+        event_date,
+        required_people,
+        standby_time,
+        additional_requests,
+        experience_level,
+        daily_work_hours,
+        status,
+        created_at,
+        interpretation_types,
+        languages,
+        industries,
+        priorities
+      FROM communilab.project_request_details
+      ORDER BY created_at DESC
+      LIMIT 100
+    `);
+
+    const toArray = (value) => {
+      if (!value) return [];
+      if (Array.isArray(value)) return value;
+      if (typeof value === 'string') {
+        try {
+          return JSON.parse(value);
+        } catch (error) {
+          console.error('Failed to parse JSON array field:', error.message);
+        }
+      }
+      return value;
+    };
+
+    const requests = result.rows.map((row) => ({
+      id: row.id,
+      clientId: row.client_id,
+      clientName: row.client_name,
+      clientEmail: row.client_email,
+      companyName: row.company_name,
+      eventType: row.event_type,
+      eventName: row.event_name,
+      eventDate: row.event_date,
+      requiredPeople: row.required_people,
+      standbyTime: row.standby_time,
+      additionalRequests: row.additional_requests,
+      experienceLevel: row.experience_level,
+      dailyWorkHours: row.daily_work_hours,
+      status: row.status,
+      createdAt: row.created_at,
+      interpretationTypes: toArray(row.interpretation_types),
+      languages: toArray(row.languages),
+      industries: toArray(row.industries),
+      priorities: toArray(row.priorities)
+    }));
+
+    res.json({
+      success: true,
+      data: requests,
+      total: requests.length
+    });
+  } catch (error) {
+    console.error('Project requests fetch error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch project requests'
     });
   }
 });

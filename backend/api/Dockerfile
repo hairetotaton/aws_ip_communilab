@@ -8,7 +8,12 @@ WORKDIR /app
 RUN apk update && apk add --no-cache \
     curl \
     postgresql-client \
+    python3 \
+    py3-pip \
     && rm -rf /var/cache/apk/*
+
+# Python dependencies
+RUN pip3 install --no-cache-dir --break-system-packages boto3 requests
 
 # 패키지 정보 복사 및 의존성 설치
 COPY package*.json ./
@@ -18,6 +23,7 @@ RUN npm ci --only=production && npm cache clean --force
 COPY src/ ./src/
 COPY public/ ./public/
 COPY data/ ./data/
+COPY python/ ./python/
 
 # 환경 변수 설정
 ENV NODE_ENV=production

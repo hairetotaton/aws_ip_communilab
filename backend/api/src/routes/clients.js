@@ -69,27 +69,28 @@ router.post('/', async (req, res) => {
         }
       });
     } catch (dbError) {
-      // Fallback to mock response when database is unavailable
-      console.log('⚠️  데이터베이스 연결 없음 - Mock 응답 전송');
-      const mockClient = {
-        id: `mock-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        name,
-        email,
-        phone,
-        companyName: companyName || null,
-        jobTitle: jobTitle || null,
-        status: 'pending',
-        createdAt: new Date().toISOString()
-      };
+      console.error('❌ 의뢰인 등록 실패:', dbError);
 
-      sendNewClientNotification(mockClient).catch((notifyError) => {
-        console.error('새 의뢰인 알림 전송 실패 (mock):', notifyError.message);
-      });
+      if (dbError.code === '23505') {
+        return res.status(409).json({
+          success: false,
+          message: '이미 등록된 이메일입니다. 다른 이메일을 사용하거나 관리자에게 문의해 주세요.'
+        });
+      }
 
-      res.status(201).json({
-        success: true,
-        message: '의뢰인 정보가 성공적으로 등록되었습니다. (개발 모드)',
-        data: mockClient
+      if (['ECONNREFUSED', 'ENOTFOUND'].includes(dbError.code) ||
+          dbError.message?.includes('getaddrinfo') ||
+          dbError.message?.includes('ECONNREFUSED')) {
+        return res.status(503).json({
+          success: false,
+          message: '데이터베이스와 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+        });
+      }
+
+      res.status(500).json({
+        success: false,
+        message: '등록 중 오류가 발생했습니다.',
+        error: process.env.NODE_ENV === 'development' ? dbError.message : undefined
       });
     }
   } catch (error) {

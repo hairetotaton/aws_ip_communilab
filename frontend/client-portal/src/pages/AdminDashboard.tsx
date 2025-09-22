@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { useCognitoAuth } from '../contexts/CognitoAuthContext';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -46,12 +46,37 @@ interface Project {
   progress: number;
 }
 
+interface ProjectRequest {
+  id: string;
+  clientId: string;
+  clientName: string;
+  clientEmail?: string;
+  companyName?: string;
+  eventType: string;
+  eventName?: string;
+  eventDate?: string;
+  requiredPeople?: number;
+  standbyTime?: string;
+  additionalRequests?: string;
+  interpretationTypes: string[];
+  languages: string[];
+  industries: string[];
+  priorities: string[];
+  experienceLevel?: string;
+  dailyWorkHours?: string;
+  status: string;
+  createdAt: string;
+}
+
 const AdminDashboard: React.FC = () => {
   const { user, logout } = useCognitoAuth();
   const navigate = useNavigate();
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectRequests, setProjectRequests] = useState<ProjectRequest[]>([]);
+  const [selectedRequest, setSelectedRequest] = useState<ProjectRequest | null>(null);
+  const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
+  const [clientPage, setClientPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const previousClientCountRef = useRef<number | null>(null);
@@ -69,6 +94,14 @@ const AdminDashboard: React.FC = () => {
       window.alert(`새 의뢰인 ${diff}명 등록되었습니다.`);
     }
     previousClientCountRef.current = clients.length;
+    if (clients.length > 0) {
+      const maxPage = Math.max(1, Math.ceil(clients.length / 20));
+      if (clientPage > maxPage) {
+        setClientPage(maxPage);
+      }
+    } else {
+      setClientPage(1);
+    }
   }, [clients]);
 
   const fetchAllData = async () => {
@@ -78,10 +111,11 @@ const AdminDashboard: React.FC = () => {
       // Fetch dashboard data, clients, and projects in parallel
       // Authentication token is automatically added by axios interceptors
       // Note: axios baseURL is already '/api', so we don't need to prefix with /api
-      const [dashboardResponse, clientsResponse, projectsResponse] = await Promise.all([
+      const [dashboardResponse, clientsResponse, projectsResponse, projectRequestsResponse] = await Promise.all([
         axios.get('/admin/dashboard'),
         axios.get('/admin/clients'),
-        axios.get('/admin/projects')
+        axios.get('/admin/projects'),
+        axios.get('/admin/project-requests')
       ]);
       
       if (dashboardResponse.data.success) {
@@ -90,10 +124,11 @@ const AdminDashboard: React.FC = () => {
       
       if (clientsResponse.data.success) {
         setClients(clientsResponse.data.data);
+        setClientPage(1);
       }
       
-      if (projectsResponse.data.success) {
-        setProjects(projectsResponse.data.data);
+      if (projectRequestsResponse.data.success) {
+        setProjectRequests(projectRequestsResponse.data.data);
       }
     } catch (err: any) {
       console.error('Failed to fetch data:', err);
@@ -104,6 +139,24 @@ const AdminDashboard: React.FC = () => {
   };
 
   const fetchDashboardData = fetchAllData;
+
+  const latestRequestByClient = useMemo(() => {
+    const map = new Map<string, ProjectRequest>();
+    projectRequests.forEach((request) => {
+      const existing = map.get(request.clientId);
+      if (!existing) {
+        map.set(request.clientId, request);
+        return;
+      }
+
+      const existingTime = new Date(existing.createdAt).getTime();
+      const requestTime = new Date(request.createdAt).getTime();
+      if (requestTime > existingTime) {
+        map.set(request.clientId, request);
+      }
+    });
+    return map;
+  }, [projectRequests]);
 
   const handleLogout = async () => {
     try {
@@ -116,15 +169,49 @@ const AdminDashboard: React.FC = () => {
     }
   };
 
-  const formatUptime = (seconds: number) => {
-    const days = Math.floor(seconds / 86400);
-    const hours = Math.floor((seconds % 86400) / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    return `${days}일 ${hours}시간 ${minutes}분`;
-  };
-
   const formatTimestamp = (timestamp: string) => {
     return new Date(timestamp).toLocaleString('ko-KR');
+  };
+
+  const formatDate = (date?: string) => {
+    return date ? new Date(date).toLocaleDateString('ko-KR') : '-';
+  };
+
+  const formatArray = (values: string[]) => {
+    return values.length > 0 ? values.join(', ') : '-';
+  };
+
+  const renderList = (values: string[]) => {
+    if (!values || values.length === 0) {
+      return <span className="value">-</span>;
+    }
+
+    return (
+      <ul className="value-list">
+        {values.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    );
+  };
+
+  const openRequestModal = (request: ProjectRequest) => {
+    setSelectedRequest(request);
+    setIsRequestModalOpen(true);
+  };
+
+  const closeRequestModal = () => {
+    setIsRequestModalOpen(false);
+    setSelectedRequest(null);
+  };
+
+  const clientsPerPage = 20;
+  const totalClientPages = Math.max(1, Math.ceil(clients.length / clientsPerPage));
+  const paginatedClients = clients.slice((clientPage - 1) * clientsPerPage, clientPage * clientsPerPage);
+  const handleClientPageChange = (nextPage: number) => {
+    if (nextPage >= 1 && nextPage <= totalClientPages) {
+      setClientPage(nextPage);
+    }
   };
 
   if (isLoading) {
@@ -165,74 +252,30 @@ const AdminDashboard: React.FC = () => {
       <main className="dashboard-main">
         {/* Statistics Cards */}
         <section className="statistics-section">
-          <h2>통계 요약</h2>
-          <div className="stats-grid">
-            <div className="stat-card">
+          <h2>요약</h2>
+          <div className="stats-grid summary-grid">
+            <div className="stat-card clients-card">
               <div className="stat-icon clients">👥</div>
               <div className="stat-content">
                 <h3>전체 클라이언트</h3>
                 <p className="stat-value">{dashboardData?.statistics.totalClients || 0}</p>
               </div>
             </div>
-            <div className="stat-card">
-              <div className="stat-icon active">🚀</div>
+            <div className="stat-card activities-card">
               <div className="stat-content">
-                <h3>진행 중인 프로젝트</h3>
-                <p className="stat-value">{dashboardData?.statistics.activeProjects || 0}</p>
+                <h3>최근 활동</h3>
+                <ul className="activities-inline-list">
+                  {(dashboardData?.recentActivities || []).slice(0, 5).map((activity) => (
+                    <li key={activity.id}>
+                      <span className="activity-desc">{activity.description}</span>
+                      <span className="activity-time-inline">{formatTimestamp(activity.timestamp)}</span>
+                    </li>
+                  ))}
+                  {(dashboardData?.recentActivities?.length || 0) === 0 && (
+                    <li className="activity-empty">최근 활동이 없습니다.</li>
+                  )}
+                </ul>
               </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-icon completed">✅</div>
-              <div className="stat-content">
-                <h3>완료된 프로젝트</h3>
-                <p className="stat-value">{dashboardData?.statistics.completedProjects || 0}</p>
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-icon pending">⏳</div>
-              <div className="stat-content">
-                <h3>대기 중인 요청</h3>
-                <p className="stat-value">{dashboardData?.statistics.pendingRequests || 0}</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Recent Activities */}
-        <section className="activities-section">
-          <h2>최근 활동</h2>
-          <div className="activities-list">
-            {dashboardData?.recentActivities.map((activity) => (
-              <div key={activity.id} className="activity-item">
-                <div className="activity-icon">
-                  {activity.type === 'new_client' && '👤'}
-                  {activity.type === 'project_completed' && '✅'}
-                  {activity.type === 'new_request' && '📨'}
-                </div>
-                <div className="activity-content">
-                  <p className="activity-description">{activity.description}</p>
-                  <p className="activity-time">{formatTimestamp(activity.timestamp)}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* System Health */}
-        <section className="system-section">
-          <h2>시스템 상태</h2>
-          <div className="system-info">
-            <div className="system-status">
-              <span className={`status-indicator ${dashboardData?.systemHealth.status}`}></span>
-              <span className="status-text">
-                {dashboardData?.systemHealth.status === 'operational' ? '정상 작동 중' : '점검 필요'}
-              </span>
-            </div>
-            <div className="system-uptime">
-              <strong>가동 시간:</strong> {formatUptime(dashboardData?.systemHealth.uptime || 0)}
-            </div>
-            <div className="system-updated">
-              <strong>마지막 업데이트:</strong> {formatTimestamp(dashboardData?.systemHealth.timestamp || '')}
             </div>
           </div>
         </section>
@@ -252,12 +295,13 @@ const AdminDashboard: React.FC = () => {
                   <th>직책</th>
                   <th>상태</th>
                   <th>등록일</th>
+                  <th>요청 내용</th>
                 </tr>
               </thead>
               <tbody>
-                {clients.slice(0, 10).map((client, index) => (
+                {paginatedClients.map((client, index) => (
                   <tr key={client.id}>
-                    <td>{index + 1}</td>
+                    <td>{(clientPage - 1) * clientsPerPage + index + 1}</td>
                     <td>{client.name}</td>
                     <td>{client.phone}</td>
                     <td>{client.email || '-'}</td>
@@ -271,6 +315,24 @@ const AdminDashboard: React.FC = () => {
                       </span>
                     </td>
                     <td>{new Date(client.registeredAt).toLocaleDateString('ko-KR')}</td>
+                    <td>
+                      {latestRequestByClient.has(client.id) ? (
+                        <button
+                          type="button"
+                          className="request-link"
+                          onClick={() => {
+                            const request = latestRequestByClient.get(client.id);
+                            if (request) {
+                              openRequestModal(request);
+                            }
+                          }}
+                        >
+                          요청 보기
+                        </button>
+                      ) : (
+                        <span className="request-link disabled">요청 없음</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -278,88 +340,118 @@ const AdminDashboard: React.FC = () => {
             {clients.length === 0 && (
               <div className="no-data">등록된 의뢰인이 없습니다.</div>
             )}
-            {clients.length > 10 && (
-              <div className="table-footer">
-                전체 {clients.length}명 중 최근 10명 표시
+            {clients.length > 0 && (
+              <div className="table-footer pagination">
+                <button
+                  type="button"
+                  className="pagination-button"
+                  onClick={() => handleClientPageChange(clientPage - 1)}
+                  disabled={clientPage === 1}
+                >
+                  이전
+                </button>
+                <span className="pagination-info">
+                  {clientPage} / {totalClientPages}
+                </span>
+                <button
+                  type="button"
+                  className="pagination-button"
+                  onClick={() => handleClientPageChange(clientPage + 1)}
+                  disabled={clientPage === totalClientPages}
+                >
+                  다음
+                </button>
               </div>
             )}
           </div>
         </section>
 
-        {/* Projects List */}
-        <section className="projects-section">
-          <h2>프로젝트 목록</h2>
-          <div className="table-container">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>프로젝트명</th>
-                  <th>의뢰인</th>
-                  <th>상태</th>
-                  <th>시작일</th>
-                  <th>마감일</th>
-                  <th>진행률</th>
-                </tr>
-              </thead>
-              <tbody>
-                {projects.slice(0, 10).map(project => (
-                  <tr key={project.id}>
-                    <td>{project.projectName}</td>
-                    <td>{project.clientName}</td>
-                    <td>
-                      <span className={`status-badge ${project.status}`}>
-                        {project.status === 'in_progress' ? '진행중' :
-                         project.status === 'completed' ? '완료' :
-                         project.status === 'pending' ? '대기중' : project.status}
-                      </span>
-                    </td>
-                    <td>{project.startDate ? new Date(project.startDate).toLocaleDateString('ko-KR') : '-'}</td>
-                    <td>{project.deadline ? new Date(project.deadline).toLocaleDateString('ko-KR') : '-'}</td>
-                    <td>
-                      <div className="progress-bar">
-                        <div className="progress-fill" style={{ width: `${project.progress}%` }}>
-                          {project.progress}%
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {projects.length === 0 && (
-              <div className="no-data">등록된 프로젝트가 없습니다.</div>
-            )}
-            {projects.length > 10 && (
-              <div className="table-footer">
-                전체 {projects.length}개 중 최근 10개 표시
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Quick Actions */}
-        <section className="actions-section">
-          <h2>빠른 작업</h2>
-          <div className="actions-grid">
-            <button className="action-button">
-              <span className="action-icon">👥</span>
-              <span>클라이언트 관리</span>
-            </button>
-            <button className="action-button">
-              <span className="action-icon">📁</span>
-              <span>프로젝트 관리</span>
-            </button>
-            <button className="action-button">
-              <span className="action-icon">📊</span>
-              <span>보고서 생성</span>
-            </button>
-            <button className="action-button">
-              <span className="action-icon">⚙️</span>
-              <span>설정</span>
-            </button>
-          </div>
-        </section>
+        {/* Admin sections trimmed per requirements */}
       </main>
+
+      {isRequestModalOpen && selectedRequest && (
+        <div className="modal-overlay" onClick={closeRequestModal}>
+          <div className="modal-content" onClick={(event) => event.stopPropagation()}>
+            <header className="modal-header">
+              <h3>프로젝트 요청 상세</h3>
+              <button type="button" className="modal-close" onClick={closeRequestModal}>
+                ×
+              </button>
+            </header>
+            <div className="modal-body">
+              <div className="modal-column">
+                <div className="modal-row">
+                  <span className="label">의뢰인</span>
+                  <span className="value">{selectedRequest.clientName || '익명'}</span>
+                </div>
+                <div className="modal-row">
+                  <span className="label">행사명</span>
+                  <span className="value">{selectedRequest.eventName || '-'}</span>
+                </div>
+                <div className="modal-row">
+                  <span className="label">행사 날짜</span>
+                  <span className="value">{formatDate(selectedRequest.eventDate)}</span>
+                </div>
+                <div className="modal-row">
+                  <span className="label">대기 시간</span>
+                  <span className="value">{selectedRequest.standbyTime || '-'}</span>
+                </div>
+                <div className="modal-row">
+                  <span className="label">근무 시간</span>
+                  <span className="value">{selectedRequest.dailyWorkHours || '-'}</span>
+                </div>
+                <div className="modal-row">
+                  <span className="label">필요 인원</span>
+                  <span className="value">{selectedRequest.requiredPeople ?? '-'}</span>
+                </div>
+                <div className="modal-row">
+                  <span className="label">경력</span>
+                  <span className="value">{selectedRequest.experienceLevel || '-'}</span>
+                </div>
+                <div className="modal-row">
+                  <span className="label">우선순위</span>
+                  {renderList(selectedRequest.priorities)}
+                </div>
+              </div>
+              <div className="modal-column">
+                <div className="modal-row">
+                  <span className="label">이메일</span>
+                  <span className="value">{selectedRequest.clientEmail || '-'}</span>
+                </div>
+                <div className="modal-row">
+                  <span className="label">행사 종류</span>
+                  <span className="value">{selectedRequest.eventType}</span>
+                </div>
+                <div className="modal-row">
+                  <span className="label">언어</span>
+                  {renderList(selectedRequest.languages)}
+                </div>
+                <div className="modal-row">
+                  <span className="label">통역 종류</span>
+                  {renderList(selectedRequest.interpretationTypes)}
+                </div>
+                <div className="modal-row">
+                  <span className="label">산업 분야</span>
+                  {renderList(selectedRequest.industries)}
+                </div>
+                <div className="modal-row textarea">
+                  <span className="label">추가 요청 사항</span>
+                  <span className="value">{selectedRequest.additionalRequests || '-'}</span>
+                </div>
+                <div className="modal-row">
+                  <span className="label">등록일</span>
+                  <span className="value">{formatTimestamp(selectedRequest.createdAt)}</span>
+                </div>
+              </div>
+            </div>
+            <footer className="modal-footer">
+              <button type="button" className="modal-close-button" onClick={closeRequestModal}>
+                닫기
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

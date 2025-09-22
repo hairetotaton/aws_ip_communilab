@@ -32,6 +32,52 @@ router.post('/', async (req, res) => {
       });
     }
 
+    const normalizeWorkHours = (value) => {
+      if (value === null || value === undefined || value === '') {
+        return 8;
+      }
+
+      if (typeof value === 'number') {
+        return value;
+      }
+
+      if (typeof value === 'string') {
+        const numericMatch = value.match(/\d+/);
+        if (numericMatch) {
+          return Number(numericMatch[0]);
+        }
+
+        if (value.includes('반나절')) {
+          return 4;
+        }
+
+        if (value.includes('이상')) {
+          return 8;
+        }
+      }
+
+      return 8;
+    };
+
+    const normalizeRequiredPeople = (value) => {
+      if (value === null || value === undefined || value === '') {
+        return 0;
+      }
+
+      if (typeof value === 'number') {
+        return value;
+      }
+
+      if (typeof value === 'string') {
+        const numericMatch = value.match(/\d+/);
+        if (numericMatch) {
+          return Number(numericMatch[0]);
+        }
+      }
+
+      return 0;
+    };
+
     // Start a transaction
     const { pool } = require('../config/database');
     const client = await pool.connect();
@@ -43,7 +89,7 @@ router.post('/', async (req, res) => {
       const projectDescription = JSON.stringify({
         eventType: eventType || '미지정',
         eventDate: eventDate || null,
-        requiredPeople: requiredPeople || 0,
+        requiredPeople: normalizeRequiredPeople(requiredPeople),
         interpretationTypes: interpretationTypes || [],
         languages: languages || [],
         industries: industries || [],
@@ -54,6 +100,17 @@ router.post('/', async (req, res) => {
         additionalRequests: additionalRequests || null
       });
       
+      // Pick an available interpreter to associate with the project
+      const interpreterResult = await client.query(
+        `SELECT id FROM communilab.interpreters ORDER BY created_at DESC LIMIT 1`
+      );
+
+      if (interpreterResult.rows.length === 0) {
+        throw new Error('No interpreters available to assign to the project');
+      }
+
+      const interpreterId = interpreterResult.rows[0].id;
+
       // First create an interpretation request with the actual columns
       const requestQuery = `
         INSERT INTO communilab.interpretation_requests (
@@ -81,7 +138,7 @@ router.post('/', async (req, res) => {
         2,  // English as target language
         eventDate || new Date().toISOString().split('T')[0],
         eventDate || new Date().toISOString().split('T')[0],
-        dailyWorkHours || 8,
+        normalizeWorkHours(dailyWorkHours),
         additionalRequests || '',
         1  // 1 = normal urgency level
       ]);
@@ -102,9 +159,9 @@ router.post('/', async (req, res) => {
         ) VALUES (
           $1, 
           $2, 
-          '57007cd0-115e-43b7-82e5-c29cc7182b6d',  -- test interpreter ID
-          $3, 
+          $3,
           $4, 
+          $5, 
           'confirmed',
           CURRENT_TIMESTAMP,
           CURRENT_TIMESTAMP + INTERVAL '30 days'
@@ -114,6 +171,7 @@ router.post('/', async (req, res) => {
       const projectResult = await client.query(projectQuery, [
         requestId,
         clientId,
+        interpreterId,
         eventType || '새 프로젝트',
         projectDescription
       ]);

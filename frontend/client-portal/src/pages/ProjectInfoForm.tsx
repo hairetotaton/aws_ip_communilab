@@ -155,6 +155,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
     '신뢰성(Reliability) : 협업 태도, 일정 준수 능력',
     '타깃업계평가(Target Industry Fit) : 동종업계 이전 클라이언트의 피드백',
   ];
+  const totalPriorities = priorities.length;
 
   const baseControlClasses = 'w-full bg-white border border-gray-300 rounded-lg p-4 text-lg text-zinc-800 placeholder:text-zinc-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition';
   const dropdownTriggerClasses = 'w-full bg-white border border-gray-300 rounded-lg p-4 text-lg text-left text-zinc-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition flex justify-between items-center';
@@ -216,6 +217,10 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
     }
 
     // Basic validation before sending to backend
+    if (selectedEventType === '(선택)') {
+        alert('행사 종류를 선택해주세요.');
+        return;
+    }
     if (selectedLanguages.length === 0) {
         alert('언어를 선택해주세요.');
         return;
@@ -228,15 +233,19 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
         alert('필요 인원 수를 정확히 입력해주세요.');
         return;
     }
+    if (selectedPriorities.length !== totalPriorities) {
+        alert('평가항목은 5개 모두 선택해 주세요. 선택 순서가 우선순위로 반영됩니다.');
+        return;
+    }
     if (!additionalRequests) {
         alert('기타 요청사항(프로젝트 상세 설명)을 입력해주세요.');
         return;
     }
 
-    const payload = {
+    const projectRequestPayload = {
       clientId,
+      eventType: selectedEventType,
       eventName: eventName || undefined,
-      eventType: selectedEventType !== '(선택)' ? selectedEventType : undefined,
       eventDate: eventDate || undefined,
       requiredPeople: requiredPeople ? parseInt(requiredPeople, 10) : undefined,
       interpretationTypes: selectedInterpretationTypes,
@@ -250,8 +259,23 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
     };
 
     try {
+      const projectRequestResponse = await axios.post('/api/project-requests', projectRequestPayload);
+
+      if (!projectRequestResponse?.data?.success) {
+        console.error('Project request submission failed:', projectRequestResponse?.data);
+        alert(projectRequestResponse?.data?.message || '프로젝트 정보를 저장하지 못했습니다. 다시 시도해주세요.');
+        return;
+      }
+
+      const projectRequestId = projectRequestResponse.data?.data?.id;
+
+      const recommendationPayload = {
+        ...projectRequestPayload,
+        projectRequestId
+      };
+
       // Assuming axios is configured to hit the backend API
-      const response = await axios.post('/api/recommendations', payload, {
+      const response = await axios.post('/api/recommendations', recommendationPayload, {
         headers: {
           'Content-Type': 'application/json',
         },
@@ -620,6 +644,9 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                     ))}
                   </div>
                 )}
+                <p className="text-sm text-zinc-500 mt-3">
+                  평가항목은 총 {totalPriorities}개이며 모두 선택해야 합니다. 현재 {selectedPriorities.length}개 선택됨.
+                </p>
             </FormField>
 
             <FormField label="기타 요청사항">
