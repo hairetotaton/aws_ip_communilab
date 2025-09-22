@@ -259,7 +259,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
     };
 
     try {
-      const projectRequestResponse = await axios.post('/api/project-requests', projectRequestPayload);
+      const projectRequestResponse = await axios.post('/project-requests', projectRequestPayload);
 
       if (!projectRequestResponse?.data?.success) {
         console.error('Project request submission failed:', projectRequestResponse?.data);
@@ -275,7 +275,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
       };
 
       // Assuming axios is configured to hit the backend API
-      const response = await axios.post('/api/recommendations', recommendationPayload, {
+      const response = await axios.post('/recommendations', recommendationPayload, {
         headers: {
           'Content-Type': 'application/json',
         },
