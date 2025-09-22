@@ -4,7 +4,7 @@ import { fetchAuthSession } from '@aws-amplify/auth';
 // Create axios instance with default config
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
-  timeout: 30000,
+  timeout: 90000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -116,7 +116,7 @@ export default axiosInstance;
 export const setupAxiosDefaults = () => {
   // Set default axios config for all requests
   axios.defaults.baseURL = import.meta.env.VITE_API_URL || '/api';
-  axios.defaults.timeout = 30000;
+  axios.defaults.timeout = 90000;
   
   // Add request interceptor to default axios
   axios.interceptors.request.use(
