@@ -291,7 +291,7 @@ const AdminDashboard: React.FC = () => {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>번호</th>
+                  <th>프로젝트 ID</th>
                   <th>이름</th>
                   <th>전화번호</th>
                   <th>이메일</th>
@@ -371,12 +371,9 @@ const AdminDashboard: React.FC = () => {
             <Card className="border-none shadow-none">
               <DialogHeader className="p-8 pb-5">
                 <div className="flex items-start justify-between gap-6">
-                  <div className="space-y-1.5">
-                    <DialogTitle>프로젝트 요청 상세</DialogTitle>
-                    <DialogDescription>
-                      {selectedRequest.clientName || '익명'} · {selectedRequest.eventType}
-                    </DialogDescription>
-                  </div>
+                  <DialogTitle className="text-2xl font-semibold tracking-tight">
+                    프로젝트 요청 상세
+                  </DialogTitle>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -457,7 +454,7 @@ const AdminDashboard: React.FC = () => {
                 </div>
               </CardContent>
               <DialogFooter>
-                <Button variant="secondary" onClick={closeRequestModal}>
+                <Button variant="outline" onClick={closeRequestModal} className="px-6">
                   닫기
                 </Button>
               </DialogFooter>
