@@ -42,9 +42,9 @@ const RecommendationReportPage: React.FC<RecommendationReportPageProps> = ({
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 flex items-center justify-center p-6">
-      <div className="w-full max-w-6xl bg-white shadow-2xl rounded-[32px] border border-slate-200/70 overflow-hidden">
-        <header className="px-10 pt-10 pb-6 border-b border-slate-200 bg-gradient-to-r from-indigo-500 via-blue-500 to-cyan-500 text-white">
+    <main className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
+      <div className="flex min-h-screen w-full flex-col">
+        <header className="px-6 pt-8 pb-6 bg-white shadow border-b border-slate-200 bg-gradient-to-r from-indigo-500 via-blue-500 to-cyan-500 text-white md:px-10 md:pt-10">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <h1 className="text-3xl font-bold">맞춤형 통역사 추천 보고서</h1>
@@ -72,8 +72,8 @@ const RecommendationReportPage: React.FC<RecommendationReportPageProps> = ({
           </div>
         </header>
 
-        <section className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-0">
-          <aside className="bg-slate-50 border-r border-slate-200/70 p-8 flex flex-col gap-6">
+        <section className="grid flex-1 grid-cols-1 gap-0 lg:grid-cols-[320px_1fr]">
+          <aside className="flex flex-col gap-6 bg-slate-50 border-r border-slate-200/70 p-6 md:p-8">
             <div>
               <h2 className="text-lg font-semibold text-slate-700 mb-2">프로젝트 정보</h2>
               <dl className="text-sm text-slate-600 space-y-1">
@@ -119,11 +119,11 @@ const RecommendationReportPage: React.FC<RecommendationReportPageProps> = ({
             </div>
           </aside>
 
-          <div className="relative min-h-[70vh] bg-white">
+          <div className="relative flex min-h-[60vh] flex-col bg-white md:min-h-[70vh]">
             <iframe
               title="추천 보고서 미리보기"
               src={reportUrl}
-              className="w-full h-full min-h-[70vh] border-0"
+              className="h-full w-full flex-1 border-0"
               sandbox="allow-same-origin allow-scripts allow-popups"
             />
           </div>

@@ -513,7 +513,7 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             <div class=\"flex-container\">
                 <div class=\"chart-section\">
                     <div class=\"chart-title\">{secondary_name} 전문 역량 평가</div>
-                    <canvas id=\"secondarySkillsRadarChart\" width=\"400\" height=\"400\"></canvas>
+            <canvas id=\"secondarySkillsRadarChart\"></canvas>
                 </div>
                 <div class=\"scores-section\">
                     <div class=\"chart-title\">점수 평가</div>
@@ -553,7 +553,7 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             }},
             options: {{
                 responsive: true,
-                maintainAspectRatio: true,
+                maintainAspectRatio: false,
                 scales: {{
                     r: {{
                         beginAtZero: true,
@@ -578,16 +578,17 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             font-family: 'Noto Sans KR', sans-serif;
             line-height: 1.6;
             margin: 0;
-            padding: 20px;
+            padding: 0;
             background-color: #f5f5f5;
         }}
         .container {{
-            max-width: 1200px;
+            width: min(100%, 96vw);
             margin: 0 auto;
             background: white;
-            padding: 30px;
-            border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: clamp(24px, 4vw, 64px);
+            border-radius: 16px;
+            box-shadow: 0 6px 30px rgba(15, 23, 42, 0.12);
+            box-sizing: border-box;
         }}
         .header {{
             text-align: center;
@@ -621,16 +622,16 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
         .secondary-section {{ background: #2c3e50; }}
         .chart-container {{
             display: flex;
-            justify-content: space-around;
+            justify-content: space-between;
             align-items: flex-start;
             flex-wrap: wrap;
-            gap: 30px;
-            margin: 30px 0;
+            gap: clamp(24px, 3vw, 48px);
+            margin: 40px 0;
         }}
         .chart-wrapper {{
-            flex: 1;
-            min-width: 400px;
-            max-width: 500px;
+            flex: 1 1 420px;
+            min-width: 360px;
+            max-width: none;
         }}
         .chart-title {{
             text-align: center;
@@ -652,18 +653,17 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             display: flex;
             justify-content: space-between;
             align-items: stretch;
-            gap: 30px;
-            margin: 30px 0;
+            gap: clamp(24px, 3vw, 48px);
+            margin: 40px 0;
+            flex-wrap: wrap;
         }}
         .chart-section {{
-            flex: 1;
-            max-width: 500px;
+            flex: 1 1 420px;
             display: flex;
             flex-direction: column;
         }}
         .scores-section {{
-            flex: 1;
-            max-width: 500px;
+            flex: 1 1 420px;
         }}
         .score-table {{
             width: 100%;
@@ -709,6 +709,11 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
         }}
         .recommendation-title.secondary {{ color: #2c3e50; }}
         .comparison-chart-container {{ margin: 30px 0; }}
+        canvas {{
+            width: 100% !important;
+            height: auto !important;
+            min-height: 320px;
+        }}
         .footer {{
             text-align: center;
             color: #7f8c8d;
@@ -719,7 +724,8 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
         }}
         @media (max-width: 768px) {{
             .flex-container {{ flex-direction: column; }}
-            .chart-wrapper {{ min-width: 300px; }}
+            .chart-wrapper {{ min-width: 260px; }}
+            canvas {{ min-height: 240px; }}
         }}
     </style>
 </head>
@@ -737,7 +743,7 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
 
         <div class=\"comparison-chart-container\">
             <div class=\"section-title\">통역사 역량 비교 분석</div>
-            <canvas id=\"comparisonChart\" width=\"800\" height=\"300\"></canvas>
+            <canvas id=\"comparisonChart\"></canvas>
         </div>
 
         <div class=\"section\">
@@ -750,7 +756,7 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             <div class=\"flex-container\">
                 <div class=\"chart-section\">
                     <div class=\"chart-title\">{primary_name} 전문 역량 평가</div>
-                    <canvas id=\"primarySkillsRadarChart\" width=\"400\" height=\"400\"></canvas>
+                    <canvas id=\"primarySkillsRadarChart\"></canvas>
                 </div>
                 <div class=\"scores-section\">
                     <div class=\"chart-title\">점수 평가</div>
@@ -795,7 +801,7 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             }},
             options: {{
                 responsive: true,
-                maintainAspectRatio: true,
+                maintainAspectRatio: false,
                 scales: {{
                     r: {{
                         beginAtZero: true,
@@ -820,7 +826,7 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             }},
             options: {{
                 responsive: true,
-                maintainAspectRatio: true,
+                maintainAspectRatio: false,
                 scales: {{
                     y: {{
                         beginAtZero: true,

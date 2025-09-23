@@ -21,6 +21,33 @@ CREATE TABLE IF NOT EXISTS projects (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 기존 테이블에도 event_date 컬럼을 보장
+ALTER TABLE projects
+    ADD COLUMN IF NOT EXISTS event_date DATE;
+
+-- 신규 스키마에서 사용하는 주요 컬럼 보강
+ALTER TABLE projects
+    ADD COLUMN IF NOT EXISTS event_type VARCHAR(100);
+
+ALTER TABLE projects
+    ADD COLUMN IF NOT EXISTS required_people INTEGER DEFAULT 0;
+
+ALTER TABLE projects
+    ADD COLUMN IF NOT EXISTS standby_time VARCHAR(50);
+
+ALTER TABLE projects
+    ADD COLUMN IF NOT EXISTS additional_requests TEXT;
+
+-- event_type이 비어 있으면 기본값으로 채우고 NOT NULL 규칙 유지
+ALTER TABLE projects
+    ALTER COLUMN event_type SET DEFAULT '미정';
+
+UPDATE projects
+SET event_type = COALESCE(event_type, '미정');
+
+ALTER TABLE projects
+    ALTER COLUMN event_type SET NOT NULL;
+
 -- 통역 종류 테이블 (Many-to-Many)
 CREATE TABLE IF NOT EXISTS project_interpretation_types (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

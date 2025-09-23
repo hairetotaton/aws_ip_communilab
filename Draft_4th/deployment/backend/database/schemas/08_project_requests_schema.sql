@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS project_requests (
 ALTER TABLE project_requests
     ADD COLUMN IF NOT EXISTS event_name VARCHAR(200);
 
+-- 기존 테이블에도 event_date 컬럼을 보장
+ALTER TABLE project_requests
+    ADD COLUMN IF NOT EXISTS event_date DATE;
+
 -- 통역 종류 테이블 (Many-to-Many)
 CREATE TABLE IF NOT EXISTS project_request_interpretation_types (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

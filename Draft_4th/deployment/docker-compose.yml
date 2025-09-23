@@ -1,0 +1,95 @@
+name: communilab
+
+services:
+  init-db:
+    image: postgres:16-alpine
+    container_name: communilab-init-db
+    entrypoint: ["/bin/sh", "-c"]
+    command: >-
+      psql "host=${DB_HOST} port=${DB_PORT:-5432} dbname=${DB_NAME} user=${DB_USER}
+      sslmode=${DB_SSLMODE:-require}" -f /db/migrations/001_initial_setup.sql
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./backend/database:/db:ro
+    profiles:
+      - migration
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend/api
+      dockerfile: Dockerfile
+    container_name: communilab-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: ${BACKEND_PORT:-8080}
+    ports:
+      - "${EXPOSE_BACKEND_PORT:-3001}:${BACKEND_PORT:-8080}"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:${BACKEND_PORT:-8080}/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    volumes:
+      - ./backend/database/schemas:/database/schemas:ro
+      - ./logs/backend:/app/logs
+    networks:
+      - communilab-network
+
+  frontend:
+    build:
+      context: ./frontend/client-portal
+      dockerfile: Dockerfile
+      args:
+        VITE_COGNITO_USER_POOL_ID: ${COGNITO_USER_POOL_ID}
+        VITE_COGNITO_CLIENT_ID: ${COGNITO_CLIENT_ID}
+        VITE_API_URL: ${VITE_API_URL:-/api}
+    container_name: communilab-frontend
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${EXPOSE_FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    volumes:
+      - ./logs/frontend:/var/log/nginx
+    networks:
+      - communilab-network
+
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: communilab-portainer
+    restart: unless-stopped
+    ports:
+      - "${EXPOSE_PORTAINER_PORT:-9000}:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    networks:
+      - communilab-network
+    profiles:
+      - monitoring
+
+networks:
+  communilab-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/16
+
+volumes:
+  portainer_data:
+    driver: local
