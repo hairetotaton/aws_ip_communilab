@@ -1,6 +1,34 @@
 import axios from 'axios';
 import { fetchAuthSession } from '@aws-amplify/auth';
 
+const PUBLIC_ENDPOINTS = ['/clients', '/projects', '/project-requests', '/recommendations'];
+
+const isPublicEndpoint = (rawUrl?: string) => {
+  if (!rawUrl) {
+    return false;
+  }
+
+  try {
+    const urlObject = new URL(rawUrl, 'http://placeholder');
+    rawUrl = urlObject.pathname + urlObject.search;
+  } catch {
+    // Ignore URL parsing errors and fall back to raw string
+  }
+
+  const [pathname] = rawUrl.split('?');
+  if (!pathname) {
+    return false;
+  }
+
+  if (pathname.startsWith('/admin')) {
+    return false;
+  }
+
+  return PUBLIC_ENDPOINTS.some((endpoint) => {
+    return pathname === endpoint || pathname.startsWith(`${endpoint}/`);
+  });
+};
+
 // Create axios instance with default config
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
@@ -17,13 +45,8 @@ axiosInstance.interceptors.request.use(
     console.log('📤 [Axios Debug] Base URL:', config.baseURL);
     console.log('📤 [Axios Debug] Full URL:', config.baseURL + config.url);
     
-    // Check if this is a public endpoint that doesn't require auth
-    const publicEndpoints = ['/clients', '/projects', '/project-requests', '/recommendations'];
-    const url = config.url || '';
-    const isPublicEndpoint = publicEndpoints.some(endpoint => url.endsWith(endpoint));
-    
     // Skip auth for public endpoints
-    if (isPublicEndpoint) {
+    if (isPublicEndpoint(config.url)) {
       console.log('🔓 [Axios Debug] Public endpoint, skipping auth:', config.url);
       return config;
     }
@@ -70,12 +93,11 @@ axiosInstance.interceptors.response.use(
     const originalRequest = error.config;
     
     // Check if this is a public endpoint that doesn't require auth
-    const publicEndpoints = ['/clients', '/projects', '/project-requests', '/recommendations'];
     const requestUrl = originalRequest.url || '';
-    const isPublicEndpoint = publicEndpoints.some(endpoint => requestUrl.endsWith(endpoint));
-    
+    const publicRequest = isPublicEndpoint(requestUrl);
+
     // Handle 401 Unauthorized errors
-    if (error.response?.status === 401 && !originalRequest._retry && !isPublicEndpoint) {
+    if (error.response?.status === 401 && !originalRequest._retry && !publicRequest) {
       originalRequest._retry = true;
       
       try {
@@ -122,13 +144,8 @@ export const setupAxiosDefaults = () => {
   axios.interceptors.request.use(
     async (config) => {
       // Check if this is a public endpoint that doesn't require auth
-      const publicEndpoints = ['/clients', '/projects', '/project-requests', '/recommendations'];
-      const isPublicEndpoint = publicEndpoints.some(endpoint => 
-        config.url?.endsWith(endpoint)
-      );
-      
       // Skip auth for public endpoints
-      if (isPublicEndpoint) {
+      if (isPublicEndpoint(config.url)) {
         return config;
       }
       
@@ -153,12 +170,9 @@ export const setupAxiosDefaults = () => {
     (response) => response,
     async (error) => {
       // Check if this is a public endpoint that doesn't require auth
-      const publicEndpoints = ['/clients', '/projects', '/project-requests', '/recommendations'];
-      const isPublicEndpoint = publicEndpoints.some(endpoint => 
-        error.config?.url?.endsWith(endpoint)
-      );
-      
-      if (error.response?.status === 401 && !error.config._retry && !isPublicEndpoint) {
+      const publicRequest = isPublicEndpoint(error.config?.url);
+
+      if (error.response?.status === 401 && !error.config._retry && !publicRequest) {
         error.config._retry = true;
         
         try {
