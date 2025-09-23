@@ -21,6 +21,7 @@ router.post('/create-views', async (req, res) => {
             c.email as client_email,
             c.company_name,
             pr.event_type,
+            pr.event_name,
             pr.event_date,
             pr.required_people,
             pr.standby_time,

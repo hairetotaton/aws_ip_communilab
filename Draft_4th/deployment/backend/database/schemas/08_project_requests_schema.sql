@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS project_requests (
     
     -- 기본 프로젝트 정보
     event_type VARCHAR(100) NOT NULL,
+    event_name VARCHAR(200),
     event_date DATE,
     required_people INTEGER DEFAULT 0,
     standby_time VARCHAR(50),
@@ -20,6 +21,10 @@ CREATE TABLE IF NOT EXISTS project_requests (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 기존 테이블에도 event_name 컬럼을 보장
+ALTER TABLE project_requests
+    ADD COLUMN IF NOT EXISTS event_name VARCHAR(200);
 
 -- 통역 종류 테이블 (Many-to-Many)
 CREATE TABLE IF NOT EXISTS project_request_interpretation_types (
@@ -102,6 +107,7 @@ SELECT
     c.email as client_email,
     c.company_name,
     pr.event_type,
+    pr.event_name,
     pr.event_date,
     pr.required_people,
     pr.standby_time,
@@ -173,11 +179,12 @@ BEGIN
     IF sample_client_id IS NOT NULL THEN
         -- 샘플 프로젝트 요청 생성
         INSERT INTO project_requests (
-            client_id, event_type, event_date, required_people, 
+            client_id, event_type, event_name, event_date, required_people, 
             standby_time, additional_requests
         ) VALUES (
             sample_client_id, 
             '국제회의', 
+            '국제 회의 통번역',
             CURRENT_DATE + INTERVAL '30 days',
             2,
             '1시간 전',

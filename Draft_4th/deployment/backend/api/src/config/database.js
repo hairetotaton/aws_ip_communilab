@@ -1,5 +1,35 @@
 const { Pool } = require('pg');
+const fs = require('fs');
+const path = require('path');
 require('dotenv').config();
+
+const SCHEMA_FILES = [
+  '01_database_setup.sql',
+  '02_master_tables.sql',
+  '03_core_entities.sql',
+  '04_business_entities.sql',
+  '05_constraints_validation.sql',
+  '06_views_procedures.sql',
+  '07_projects_schema.sql',
+  '08_project_requests_schema.sql'
+];
+
+function readSchemaFile(fileName) {
+  const schemaDir = path.join(__dirname, '..', '..', '..', 'database', 'schemas');
+  const filePath = path.join(schemaDir, fileName);
+
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`Schema file not found: ${filePath}`);
+  }
+
+  const rawSql = fs.readFileSync(filePath, 'utf-8');
+
+  // 권한 관련 GRANT 구문은 대상 계정이 없으면 실패하므로 제거
+  return rawSql
+    .split('\n')
+    .filter((line) => !line.trim().toUpperCase().startsWith('GRANT '))
+    .join('\n');
+}
 
 // PostgreSQL 연결 풀 설정
 const pool = new Pool({
@@ -75,82 +105,71 @@ async function transaction(callback) {
 
 // 스키마 초기화 함수
 async function initializeSchema() {
+  const client = await pool.connect();
+
   try {
-    // communilab 스키마 생성
-    await query(`
-      CREATE SCHEMA IF NOT EXISTS communilab;
-      SET search_path TO communilab, public;
-    `);
-    
-    // 확장 프로그램 설치
-    await query(`
-      CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-      CREATE EXTENSION IF NOT EXISTS "pgcrypto";
-    `);
-    
-    // clients 테이블 생성 (단순 버전)
-    await query(`
-      CREATE TABLE IF NOT EXISTS communilab.clients (
-        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-        name VARCHAR(100) NOT NULL,
-        email VARCHAR(255) NOT NULL UNIQUE,
-        phone VARCHAR(20) NOT NULL,
-        company_name VARCHAR(200),
-        job_title VARCHAR(100),
-        status VARCHAR(20) DEFAULT 'pending' 
-          CHECK (status IN ('pending', 'verified', 'active', 'inactive')),
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
-    `);
-    
-    // projects 테이블 생성
-    await query(`
-      CREATE TABLE IF NOT EXISTS communilab.projects (
-        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-        client_id UUID REFERENCES communilab.clients(id),
-        client_name VARCHAR(200) NOT NULL,
-        project_name VARCHAR(200) NOT NULL,
-        status VARCHAR(20) DEFAULT 'pending' 
-          CHECK (status IN ('pending', 'in_progress', 'completed', 'cancelled')),
-        start_date DATE,
-        deadline DATE,
-        progress INTEGER DEFAULT 0 CHECK (progress >= 0 AND progress <= 100),
+    console.log('⚙️  CommuniLab 스키마 초기화 시작...');
+    await client.query('BEGIN');
+    await client.query('CREATE SCHEMA IF NOT EXISTS communilab;');
+    await client.query('SET search_path TO communilab, public;');
+
+    for (const file of SCHEMA_FILES) {
+      const sql = readSchemaFile(file);
+      if (!sql.trim()) {
+        continue;
+      }
+
+      try {
+        await client.query(sql);
+      } catch (error) {
+        // 어떤 파일에서 실패했는지 명확히 하기 위해 재래핑
+        throw new Error(`Failed to execute schema file ${file}: ${error.message}`);
+      }
+    }
+
+    // 마이그레이션 메타데이터 테이블 및 초기 버전 기록
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        id SERIAL PRIMARY KEY,
+        version VARCHAR(20) NOT NULL UNIQUE,
         description TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        applied_by VARCHAR(100) DEFAULT current_user
       );
     `);
-    
-    // activities 테이블 생성 (for recent activities)
-    await query(`
-      CREATE TABLE IF NOT EXISTS communilab.activities (
+
+    await client.query(`
+      INSERT INTO schema_migrations (version, description)
+      VALUES ('001', 'Initial database setup with core tables and constraints')
+      ON CONFLICT (version) DO NOTHING;
+    `);
+
+    // admin 대시보드에서 사용하는 활동 로그 테이블 (공식 스키마에 없으므로 별도 생성)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS activities (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-        type VARCHAR(50) NOT NULL 
+        type VARCHAR(50) NOT NULL
           CHECK (type IN ('new_client', 'project_completed', 'new_request', 'status_change')),
         description TEXT NOT NULL,
-        related_id UUID, -- client_id or project_id
+        related_id UUID,
         timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
-    
-    // 인덱스 생성
-    await query(`
-      CREATE INDEX IF NOT EXISTS idx_clients_email ON communilab.clients(email);
-      CREATE INDEX IF NOT EXISTS idx_clients_status ON communilab.clients(status);
-      CREATE INDEX IF NOT EXISTS idx_clients_created_at ON communilab.clients(created_at);
-      CREATE INDEX IF NOT EXISTS idx_projects_client_id ON communilab.projects(client_id);
-      CREATE INDEX IF NOT EXISTS idx_projects_status ON communilab.projects(status);
-      CREATE INDEX IF NOT EXISTS idx_projects_created_at ON communilab.projects(created_at);
-      CREATE INDEX IF NOT EXISTS idx_activities_type ON communilab.activities(type);
-      CREATE INDEX IF NOT EXISTS idx_activities_timestamp ON communilab.activities(timestamp);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_activities_type ON activities(type);
+      CREATE INDEX IF NOT EXISTS idx_activities_timestamp ON activities(timestamp);
     `);
-    
+
+    await client.query('COMMIT');
     console.log('✅ 스키마 초기화 완료');
     return true;
   } catch (error) {
+    await client.query('ROLLBACK');
     console.error('❌ 스키마 초기화 실패:', error.message);
     return false;
+  } finally {
+    client.release();
   }
 }
 
