@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:13
+    container_name: postgres_db
+    restart: always
+    environment:
+      POSTGRES_DB: ${DB_NAME:-communilab}
+      POSTGRES_USER: ${DB_USER:-communilab_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-communilab_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-communilab_user} -d ${POSTGRES_DB:-communilab}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend-api:
+    build:
+      context: ./deployment/backend/api
+      dockerfile: Dockerfile
+    container_name: backend_api
+    restart: always
+    env_file:
+      - ./deployment/backend/api/.env
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c", "npm install && npm run db:migrate && npm start"]
+
+  backend-admin:
+    build:
+      context: ./deployment/backend/admin
+      dockerfile: Dockerfile
+    container_name: backend_admin
+    restart: always
+    ports:
+      - "8081:80"
+    depends_on:
+      - backend-api
+
+  frontend-client-portal:
+    build:
+      context: ./deployment/frontend/client-portal
+      dockerfile: Dockerfile
+    container_name: frontend_client_portal
+    restart: always
+    env_file:
+      - ./deployment/frontend/client-portal/.env
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend-api
+
+volumes:
+  postgres_data:
