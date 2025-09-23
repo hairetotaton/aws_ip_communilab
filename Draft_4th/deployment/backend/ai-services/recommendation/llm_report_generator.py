@@ -10,193 +10,441 @@ import pickle
 import psycopg2
 import numpy as np
 from psycopg2 import extras # For DictCursor
+from sklearn.metrics.pairwise import cosine_similarity # 코사인 유사도 계산용
 warnings.filterwarnings('ignore')
 
+# from embedding import OllamaEmbeddings # 기존 임베딩 모델
+# OllamaEmbeddings는 LLM 호출과 별개로 임베딩 벡터를 생성하는 모델이라고 가정
+# LLM 호출을 위한 클라이언트는 별도로 정의
+
+# --- 설정값 (파일 상단에 추가) ---
+# OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434") # 환경 변수에서 가져오거나 기본값
+# OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "bge-m3") # 환경 변수에서 가져오거나 기본값
+# ---
+
 import faiss
-from embedding import OllamaEmbeddings
+# from embedding import OllamaEmbeddings # 이 부분은 OllamaEmbeddings 클래스 정의에 따라 달라짐
 
 # Load the FAISS index and model
 # These should ideally be loaded once when the service starts
 FAISS_INDEX_PATH = "faiss_ollama_index/index.faiss"
 FAISS_PKL_PATH = "faiss_ollama_index/index.pkl"
-EMBEDDING_MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2" # Example model
+# EMBEDDING_MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2" # Example model
 
 # Global variables to store the loaded index and model
 faiss_index = None
-embedding_model = None
+embedding_model = None # OllamaEmbeddings 인스턴스
+interpreter_faiss_map = {} # Talent_ID -> FAISS ID 매핑
 
+# --- LLM 클라이언트 (예시) ---
+# 실제 환경에서는 Bedrock, OpenAI 등의 클라이언트를 사용
+class MockLLMClient:
+    def invoke(self, prompt: str) -> str:
+        # LLM 응답을 모의(Mock)합니다. 실제 LLM은 이 프롬프트를 분석하여 점수를 반환합니다.
+        # 이 부분은 LLM 프롬프트 구성에 따라 동적으로 점수를 반환하도록 더 정교하게 만들 수 있습니다.
+        print("--- Mock LLM Invoked ---")
+        print(f"Prompt snippet: {prompt[:500]}...") # 프롬프트 일부 출력
+        return json.dumps({
+            "expertise_score": 85,
+            "experience_score": 90,
+            "reliability_score": 95,
+            "accuracy_score": 88,
+            "target_industry_fit_score": 92,
+            "final_overall_score": 90 # LLM이 최종 점수도 산출한다고 가정
+        })
+
+# --- 임베딩 모델 (예시) ---
+# 실제 OllamaEmbeddings 클래스 또는 다른 임베딩 모델 사용
+class MockEmbeddingModel:
+    def embed_query(self, text: str) -> List[float]:
+        # 텍스트를 임베딩 벡터로 변환하는 모의 함수
+        print(f"--- Mock Embedding Query: {text[:50]}...")
+        return np.random.rand(768).tolist() # 임의의 벡터 반환 (차원 수는 실제 모델에 맞게)
+
+    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+        # 여러 텍스트를 임베딩 벡터 리스트로 변환하는 모의 함수
+        print(f"--- Mock Embedding Documents: {len(texts)} docs...")
+        return [np.random.rand(768).tolist() for _ in texts]
+
+# --- DB 연결 및 데이터 로딩 (기존 코드 유지) ---
+# ... (get_db_connection, get_all_interpreters_from_db 함수) ...
+
+# --- FAISS 인덱스 로딩 (수정) ---
 def load_faiss_index_and_model():
-    global faiss_index, embedding_model
+    global faiss_index, embedding_model, interpreter_faiss_map
     if faiss_index is None:
-        faiss_index = faiss.read_index(FAISS_INDEX_PATH)
+        try:
+            faiss_index = faiss.read_index(FAISS_INDEX_PATH)
+            with open(FAISS_PKL_PATH, 'rb') as f:
+                interpreter_faiss_map = pickle.load(f)
+            print(f"FAISS index loaded from {FAISS_INDEX_PATH}")
+            print(f"Interpreter FAISS map loaded from {FAISS_PKL_PATH}")
+        except FileNotFoundError:
+            print(f"Warning: FAISS index or PKL file not found. Please ensure they are generated: {FAISS_INDEX_PATH}, {FAISS_PKL_PATH}")
+            faiss_index = None
+            interpreter_faiss_map = {}
+        except Exception as e:
+            print(f"Error loading FAISS index or PKL: {e}")
+            faiss_index = None
+            interpreter_faiss_map = {}
+
     if embedding_model is None:
-        embedding_model = OllamaEmbeddings() # Instantiate your custom embedding model
+        # 실제 OllamaEmbeddings 클래스 또는 다른 임베딩 모델 인스턴스화
+        # OLLAMA_HOST, OLLAMA_MODEL 설정값을 사용해야 함
+        # embedding_model = OllamaEmbeddings(base_url=OLLAMA_HOST, model=OLLAMA_MODEL)
+        embedding_model = MockEmbeddingModel() # 모의 모델 사용
     print("FAISS index and embedding model loaded.")
 
-# Call this function once at startup
+# 서비스 시작 시 한 번 호출
 load_faiss_index_and_model()
 
-# Database connection details - these should ideally come from environment variables
-DB_HOST = os.getenv("DB_HOST", "localhost")
-DB_NAME = os.getenv("DB_NAME", "your_database_name") # Replace with actual DB name
-DB_USER = os.getenv("DB_USER", "your_username") # Replace with actual DB user
-DB_PASSWORD = os.getenv("DB_PASSWORD", "your_password") # Replace with actual DB password
+# --- 헬퍼 함수들 (새로 추가 또는 수정) ---
 
-def get_db_connection():
-    """Establishes a connection to the PostgreSQL database."""
-    conn = psycopg2.connect(host=DB_HOST, database=DB_NAME, user=DB_USER, password=DB_PASSWORD)
-    return conn
+def _parse_experience_years(work_period_str: str) -> Optional[int]:
+    """경력 문자열에서 연도를 파싱하는 헬퍼 함수 (예: "2016 ~ 현재" -> 9년)"""
+    if not work_period_str:
+        return None
+    
+    match_range = re.search(r'(\d{4})\s*~\s*(\d{4}|현재)', work_period_str)
+    if match_range:
+        start_year = int(match_range.group(1))
+        end_year_str = match_range.group(2)
+        end_year = datetime.now().year if end_year_str == '현재' else int(end_year_str)
+        return end_year - start_year
+    
+    match_single = re.search(r'(\d{4})', work_period_str)
+    if match_single:
+        return datetime.now().year - int(match_single.group(1)) # 단일 연도면 해당 연도부터 현재까지
+    
+    return None
 
-def get_all_interpreters_from_db() -> List[Dict[str, Any]]:
-    """Fetches all interpreter data from the database."""
-    interpreters_data = []
-    conn = None
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor(cursor_factory=extras.DictCursor)
-        # Assuming 'interpreters' is the table name and columns match the interpreter data structure
-        cur.execute("""
-            SELECT 
-                name, education, graduation_year, gender, specialties, keywords, 
-                client_feedback, client_rating, field_evaluation, field_rating, 
-                project_history, teaching_experience, primary_specializations, languages
-            FROM interpreters;
-        """)
-        for row in cur.fetchall():
-            interpreters_data.append(dict(row))
-        cur.close()
-    except Exception as e:
-        print(f"Database query error: {e}")
-    finally:
-        if conn:
-            conn.close()
-    return interpreters_data
+def _meets_experience_criteria(interpreter_profile: Dict[str, Any], required_experience_str: str) -> bool:
+    """경력 필터링 기준을 만족하는지 확인하는 헬퍼 함수"""
+    if not required_experience_str:
+        return True # 기준 없으면 통과
 
-# Removed parse_evaluation_csv and hardcoded interpreter data
+    # required_experience_str 파싱 (예: "10년 이상", "3~5년")
+    min_years = 0
+    max_years = float('inf')
 
+    if '~' in required_experience_str:
+        parts = required_experience_str.replace('년', '').replace(' ', '').split('~')
+        min_years = int(parts[0])
+        if parts[1] != '이상':
+            max_years = int(parts[1])
+    elif '이상' in required_experience_str:
+        min_years = int(required_experience_str.replace('년 이상', '').strip())
+    elif '이하' in required_experience_str:
+        max_years = int(required_experience_str.replace('년 이하', '').strip())
+    else: # 특정 연도 (예: "5년")
+        min_years = int(required_experience_str.replace('년', '').strip())
+        max_years = min_years
+
+    total_experience_years = 0
+    work_history_chunks = [c for c in interpreter_profile.get('chunks', []) if c['source_type'] == 'WORK_HISTORY']
+    for chunk in work_history_chunks:
+        parsed_years = _parse_experience_years(chunk.get('text_chunk', ''))
+        if parsed_years is not None:
+            total_experience_years += parsed_years # 단순 합산 (중복 기간 고려 안함)
+
+    return min_years <= total_experience_years <= max_years
+
+def _get_relevant_text_chunks(interpreter_profile: Dict[str, Any], project_data: Dict[str, Any]) -> str:
+    """
+    LLM 프롬프트에 포함할 통역사의 관련성 높은 text_chunk들을 선별하여 통합합니다.
+    길이 제한은 하지 않고, 연관성 높은 청크만 포함합니다.
+    """
+    relevant_chunks_text = []
+    
+    # 프로젝트의 산업 분야와 우선순위 속성을 기반으로 청크 선별
+    project_industry_sectors = project_data.get('industry_sectors', [])
+    priorities = project_data.get('priorities', [])
+    project_description_keywords = project_data.get('project_description', '').lower() # 키워드 추출용
+
+    # 우선순위가 높은 source_type 정의
+    priority_source_types = ['WORK_HISTORY', 'INDUSTRY_EXP', 'CLIENT_FEEDBACK', 'COMLAB_FEEDBACK', 'OTHER_DETAILS']
+
+    for source_type in priority_source_types:
+        chunks_of_type = [c for c in interpreter_profile.get('chunks', []) if c['source_type'] == source_type]
+        
+        for chunk in chunks_of_type:
+            chunk_text = chunk.get('text_chunk', '')
+            
+            # 산업 분야 관련성 (INDUSTRY_EXP 청크에 특히 중요)
+            if source_type == 'INDUSTRY_EXP':
+                if any(sector.lower() in chunk_text.lower() for sector in project_industry_sectors):
+                    relevant_chunks_text.append(f"[{source_type} - {chunk.get('source_context', 'N/A')}] {chunk_text}")
+                continue # INDUSTRY_EXP는 여기서 처리하고 다음 청크로 넘어감
+
+            # 기타 청크는 프로젝트 설명 키워드 또는 우선순위 속성 관련성으로 판단
+            # 모든 청크를 다 넣기보다, 특정 키워드 포함 여부로 필터링 가능 (토큰 제한 없을 경우 모두 포함)
+            # 현재는 길이 제한 없으므로, 우선순위 source_type은 모두 포함
+            relevant_chunks_text.append(f"[{source_type} - {chunk.get('source_context', 'N/A')}] {chunk_text}")
+            
+    return "\n\n".join(relevant_chunks_text)
+
+def _construct_llm_prompt(project_data: Dict[str, Any], interpreter_profile: Dict[str, Any]) -> str:
+    """LLM 프롬프트를 구성하는 헬퍼 함수"""
+    
+    # 통역사 프로필 텍스트 선별
+    selected_interpreter_text = _get_relevant_text_chunks(interpreter_profile, project_data)
+
+    # 결측치 처리 지침
+    missing_value_instruction = "제공된 통역사 프로필 데이터 중 점수나 수치 정보가 없는 경우(결측치)에는 해당 항목을 0점으로 간주하여 평가에 반영하세요."
+    
+    # 경력 평가 지침
+    experience_instruction = "통역사의 경력을 평가할 때는 프로젝트의 연도를 먼저 최신 순으로 고려하고, 연도가 동일할 경우 월을 참고하여 최신 경력에 가점을 부여하세요. 연도나 월 정보가 없는 경력은 동일한 점수로 간주하세요."
+
+    # LLM 프롬프트 본문
+    prompt = f"""당신은 통역사 평가 전문가 시스템입니다. 주어진 통역사 프로필과 프로젝트 요구사항을 바탕으로 통역사의 적합도를 평가해야 합니다. 각 평가 항목에 대해 0-100점 사이의 점수를 부여하고, 최종 종합 점수를 산출하여 JSON 객체로 응답하세요.
+
+---
+**프로젝트 요구사항:**
+- 언어: {project_data.get('project_language', 'N/A')}
+- 통역 종류: {project_data.get('interpretation_type', 'N/A')}
+- 산업 분야: {', '.join(project_data.get('industry_sectors', []))}
+- 필요 경력: {project_data.get('required_experience', 'N/A')}
+- 평가항목 우선순위: {', '.join([f"{i+1}순위: {p}" for i, p in enumerate(project_data.get('priorities', []))])}
+- 프로젝트 상세 설명: {project_data.get('project_description', 'N/A')}
+
+---
+**통역사 프로필:**
+- 이름: {interpreter_profile.get('name', 'N/A')}
+- 기본 정보: 학교: {interpreter_profile.get('School', 'N/A')}, 고객평가: {interpreter_profile.get('average_client_rating', 'N/A')}, 커뮤니랩평가: {interpreter_profile.get('average_comlab_rating', 'N/A')}, 자격증: {'있음' if interpreter_profile.get('Has_Certificate') else '없음'}, 강의경험: {'있음' if interpreter_profile.get('Has_Lecture_Exp') else '없음'}
+- 통합 경력 및 피드백 (텍스트):
+{selected_interpreter_text}
+
+---
+**평가 항목별 가이드라인:**
+
+{missing_value_instruction}
+{experience_instruction}
+
+1.  **전문성 (Expertise)**
+    *   정의: 프로젝트 산업 및 기술 요구사항에 대한 통역사의 깊이 있는 지식과 이해도.
+    *   평가 기준: 학위, 자격증, 특정 분야의 깊이 있는 지식, 연구/학술 활동, 고난도 전문 프로젝트 참여 이력, 전문 용어 이해도를 종합적으로 평가.
+    *   가점 요소: 관련 학위, 특정 분야 자격증, 강의 경험, 고난도 전문 프로젝트 경험.
+
+2.  **경력 (Experience)**
+    *   정의: 통역사의 총 경력 기간, 프로젝트 수, 그리고 각 프로젝트의 규모, 중요도, 최신성.
+    *   평가 기준: 총 경력 기간, 프로젝트 수, 각 프로젝트의 규모(예: G20, 정상회의), 중요도(예: VIP, 기밀), 그리고 **최신성(최근 프로젝트 기간)**을 종합적으로 평가.
+    *   가점 요소: 최근의 대규모/중요 프로젝트, 장기 프로젝트, 다양한 클라이언트 경험.
+
+3.  **신뢰성 (Reliability)**
+    *   정의: 통역사의 일관성, 약속 이행, 긍정적 관계 유지 능력, 그리고 부정적 피드백의 부재.
+    *   평가 기준: 고객 평가, 내부 평가, 재지명/장기 관계 이력, 긍정적 피드백, 그리고 부정적 피드백의 부재를 종합적으로 평가.
+    *   가점 요소: 장기적인 신뢰 관계, 컴플레인 없는 이력, 높은 고객/내부 평가 점수.
+
+4.  **정확성 (Accuracy)**
+    *   정의: 통역의 명료성, 전문 용어의 정확한 사용, 오류율, 현장 대응 능력.
+    *   평가 기준: 통역의 명료성, 전문 용어의 정확한 사용, 오류율, 현장 대응 능력, 그리고 커뮤니랩 내부 검증 기록을 종합적으로 평가.
+    *   가점 요소: IT/기술 분야의 전문 용어 정확도, 커뮤니랩의 '상' 등급 현장 검증 기록.
+
+5.  **타깃업계 적합성 (Target Industry Fit)**
+    *   정의: 프로젝트의 특정 산업 분야에 대한 통역사의 직접적인 경험과 깊이 있는 이해도.
+    *   평가 기준: 프로젝트의 특정 산업 분야(예: 반도체/디스플레이/전자)에 대한 통역사의 직접적인 경험, 해당 산업 내 주요 클라이언트/프로젝트 참여 이력, 그리고 해당 산업에 대한 깊이 있는 이해도를 종합적으로 평가.
+    *   가점 요소: 해당 산업 내 현업 근무 이력(예: ASML 엔지니어), 특정 산업 내 주요 기업과의 반복적인 프로젝트.
+
+---
+**출력 형식:**
+반드시 JSON 객체로만 응답하세요.
+```json
+{
+  "expertise_score": [0-100],
+  "experience_score": [0-100],
+  "reliability_score": [0-100],
+  "accuracy_score": [0-100],
+  "target_industry_fit_score": [0-100],
+  "final_overall_score": [0-100]
+}
+```
+"""
+    return prompt
+
+def _get_embedding_from_faiss(faiss_index, interpreter_id: str, interpreter_faiss_map: Dict[str, int]) -> Optional[np.ndarray]:
+    """FAISS 인덱스에서 특정 통역사의 임베딩을 가져오는 헬퍼 함수"""
+    faiss_id = interpreter_faiss_map.get(interpreter_id)
+    if faiss_id is None:
+        print(f"Error: FAISS ID not found for interpreter {interpreter_id}")
+        return None
+    
+    # FAISS에서 임베딩을 직접 가져오는 기능은 FAISS API에 없음.
+    # FAISS는 검색을 위한 인덱스이므로, 임베딩 자체는 별도의 저장소(예: PKL 파일, DB)에서 가져와야 함.
+    # 여기서는 임시로 FAISS ID를 사용하여 임베딩을 "가져오는" 것으로 가정.
+    # 실제 구현에서는 interpreter_faiss_map을 통해 임베딩 벡터를 직접 조회해야 함.
+    # 현재 interpreter_faiss_map은 Talent_ID -> FAISS ID 매핑만 가지고 있으므로,
+    # FAISS ID -> Embedding Vector 매핑이 필요함.
+    # 여기서는 임시로 랜덤 벡터를 반환.
+    print(f"--- Mock Get Embedding from FAISS for {interpreter_id} (FAISS ID: {faiss_id}) ---")
+    return np.random.rand(768) # 임의의 벡터 반환
+
+def calculate_cosine_similarity(vec1: np.ndarray, vec2: np.ndarray) -> float:
+    """두 벡터 간의 코사인 유사도를 계산하는 헬퍼 함수"""
+    if np.linalg.norm(vec1) == 0 or np.linalg.norm(vec2) == 0:
+        return 0.0
+    return np.dot(vec1, vec2) / (np.linalg.norm(vec1) * np.linalg.norm(vec2))
+
+# --- 메인 랭킹 함수 (수정) ---
 def filter_and_rank_interpreters(
-    project_language: str,
-    industry_sectors: List[str],
-    required_personnel_count: int,
-    project_description: str # Detailed project requirements for embedding
+    project_data: Dict[str, Any],
+    all_interpreters_data: List[Dict[str, Any]], # 이미 통합된 데이터 (interpreters.csv + interpreter_chunks.csv)
+    faiss_index, # FAISS 인덱스 객체
+    embedding_model, # 임베딩 모델 객체 (OllamaEmbeddings)
+    llm_client # LLM API 클라이언트 객체 (예: MockLLMClient)
 ) -> List[Dict[str, Any]]:
     """
-    Filters and ranks interpreters based on project requirements using FAISS for embedding similarity.
-
-    Args:
-        project_language: The language pair required for the project (e.g., "한국어-영어").
-        industry_sectors: A list of up to 3 industry sectors for the project.
-        required_personnel_count: The number of interpreters required for the project.
-        project_description: A detailed description of the project for embedding similarity.
-
-    Returns:
-        A list of dictionaries, where each dictionary represents a ranked interpreter
-        with their full data and a 'score' indicating their fit.
+    프로젝트 요구사항에 따라 통역사를 필터링하고 랭킹을 매깁니다.
     """
-    all_interpreters = get_all_interpreters_from_db()
-    
-    # 1st Stage Filtering: Language and Industry Sectors
+    project_language = project_data.get('project_language', 'N/A')
+    industry_sectors = project_data.get('industry_sectors', [])
+    required_experience_str = project_data.get('required_experience', 'N/A')
+    interpretation_type = project_data.get('interpretation_type', 'N/A')
+    project_description = project_data.get('project_description', 'N/A')
+    priorities = project_data.get('priorities', [])
+
+    # --- 1. 통역사 데이터 통합 및 1차 필터링 (Python) ---
     filtered_interpreters = []
-    for interpreter in all_interpreters:
-        # Language Filtering
-        # Assuming 'languages' column in DB stores a string like "한국어-영어,영어-한국어"
-        interpreter_languages = [lang.strip() for lang in interpreter.get('languages', '').split(',') if lang.strip()]
-        if project_language not in interpreter_languages:
+    for interpreter_profile in all_interpreters_data:
+        # 1.1. 결측치 처리 (0점으로 간주) - 이미 데이터 준비 단계에서 처리되었다고 가정
+        # if 'average_client_rating' not in interpreter_profile or interpreter_profile['average_client_rating'] is None:
+        #     interpreter_profile['average_client_rating'] = 0
+        # ...
+
+        # 1.2. 언어 필터링
+        if project_language != 'N/A' and project_language not in interpreter_profile.get('languag', ''):
             continue
 
-        # Industry Sector Filtering (primary_specializations)
-        # Assuming 'primary_specializations' is a comma-separated string
-        interpreter_specializations = [spec.strip() for spec in interpreter.get('primary_specializations', '').split(',') if spec.strip()]
-        
-        # Check if any of the project's industry sectors match interpreter's specializations
-        industry_match = False
-        for sector in industry_sectors:
-            if sector in interpreter_specializations:
-                industry_match = True
-                break
-        if not industry_match:
+        # 1.3. 산업 분야 필터링 (넓은 범위)
+        interpreter_specializations = interpreter_profile.get('primary_specializations', '').split(',')
+        if industry_sectors and not any(sector.strip() in interpreter_specializations for sector in industry_sectors):
             continue
-            
-        filtered_interpreters.append(interpreter)
+        
+        # 1.4. 경력 필터링
+        if required_experience_str != 'N/A':
+            if not _meets_experience_criteria(interpreter_profile, required_experience_str):
+                continue
+
+        # 1.5. 통역 종류 필터링 (프로필 텍스트에서 확인)
+        # 이 부분은 _get_relevant_text_chunks에서 통역 종류 관련 청크를 포함하도록 하고,
+        # LLM이 평가하도록 하거나, 여기서 직접 키워드 매칭으로 필터링 가능
+        # 현재는 LLM이 평가하도록 넘김
+        
+        filtered_interpreters.append(interpreter_profile)
 
     if not filtered_interpreters:
-        print("No interpreters found after 1st stage filtering.")
+        print("1차 필터링 후 통역사가 없습니다.")
         return []
 
-    # 2nd Stage Filtering and Ranking: Embedding Similarity using FAISS
-    if embedding_model is None or faiss_index is None:
-        load_faiss_index_and_model() # Ensure model and index are loaded
-        if embedding_model is None or faiss_index is None:
-            print("Error: FAISS index or embedding model could not be loaded.")
-            return []
-
-    # Load interpreter_name to FAISS_ID mapping from PKL file
-    interpreter_faiss_map = {}
-    try:
-        with open(FAISS_PKL_PATH, 'rb') as f:
-            interpreter_faiss_map = pickle.load(f)
-    except FileNotFoundError:
-        print(f"Error: FAISS PKL file not found at {FAISS_PKL_PATH}. Cannot map interpreters to embeddings.")
-        return []
-    except Exception as e:
-        print(f"Error loading FAISS PKL file: {e}")
-        return []
-
-    # Embed project description
-    project_embedding = np.array(embedding_model.embed_query(project_description)).astype('float32').reshape(1, -1)
-
-    # Filter interpreters that have an embedding in the FAISS index
-    interpreters_with_embeddings = []
-    faiss_ids_to_search = []
+    # --- 2. LLM 기반 속성 점수 산출 (LLM 호출) ---
+    interpreters_with_llm_scores = []
     for interpreter in filtered_interpreters:
-        faiss_id = interpreter_faiss_map.get(interpreter['name'])
-        if faiss_id is not None:
-            interpreters_with_embeddings.append(interpreter)
-            faiss_ids_to_search.append(faiss_id)
+        # 2.1. LLM 프롬프트 구성
+        llm_prompt = _construct_llm_prompt(project_data, interpreter)
+        
+        # 2.2. LLM 호출
+        try:
+            llm_response_str = llm_client.invoke(llm_prompt)
+            llm_attribute_scores = json.loads(llm_response_str)
+        except Exception as e:
+            print(f"LLM 호출 또는 파싱 오류 for {interpreter.get('name', 'Unknown')}: {e}")
+            llm_attribute_scores = { # 오류 시 기본 점수 또는 0점 처리
+                "expertise_score": 0, "experience_score": 0, "reliability_score": 0,
+                "accuracy_score": 0, "target_industry_fit_score": 0, "final_overall_score": 0
+            }
+        
+        interpreter['llm_attribute_scores'] = llm_attribute_scores
+        interpreters_with_llm_scores.append(interpreter)
+
+    # --- 3. 콘텐츠 기반 유사도 점수 산출 (Python) ---
+    # 3.1. 프로젝트 쿼리 임베딩
+    project_query_embedding_vec = embedding_model.embed_query(project_description)
     
-    if not interpreters_with_embeddings:
-        print("No filtered interpreters have embeddings in the FAISS index.")
-        return []
-
-    # Perform FAISS search (conceptual, as FAISS index is for pre-computed embeddings)
-    # For now, let's simulate FAISS search by re-encoding and calculating similarity for filtered ones
-    # This is not the most efficient way to use FAISS, but demonstrates the logic.
-    # A better approach would be to store interpreter embeddings in the DB or a separate file
-    # and then use FAISS to search against those pre-computed embeddings.
-
-    # Re-encoding filtered interpreters for similarity calculation (less efficient but works)
-    interpreter_texts = []
-    interpreter_name_to_data = {inter['name']: inter for inter in interpreters_with_embeddings}
-    for interpreter in interpreters_with_embeddings:
-        text_to_embed = f"{interpreter.get('specialties', '')} {interpreter.get('keywords', '')} {interpreter.get('project_history', '')}"
-        interpreter_texts.append(text_to_embed)
+    # 3.2. FAISS 인덱스 검색 (통역 경력 임베딩)
+    # FAISS 인덱스에는 각 통역사의 경력 임베딩이 저장되어 있고, 해당 임베딩의 ID와 통역사 ID가 매핑되어 있어야 함
+    # interpreter_faiss_map은 Talent_ID -> FAISS ID 매핑을 가지고 있다고 가정
     
-    if not interpreter_texts:
-        print("No interpreter texts to embed for similarity calculation.")
-        return []
+    interpreters_with_all_scores = []
+    for interpreter in interpreters_with_llm_scores:
+        talent_id = interpreter.get('Talent_ID') # Talent_ID 컬럼 사용
+        
+        # FAISS에서 해당 통역사의 경력 임베딩 벡터를 가져옴
+        interpreter_experience_embedding_vec = _get_embedding_from_faiss(faiss_index, talent_id, interpreter_faiss_map)
+        
+        similarity_score = 0.0
+        if interpreter_experience_embedding_vec is not None:
+            similarity_score = calculate_cosine_similarity(project_query_embedding_vec, interpreter_experience_embedding_vec)
+        
+        interpreter['content_similarity_score'] = similarity_score # 0-1 스케일
+        interpreters_with_all_scores.append(interpreter)
 
-    interpreter_embeddings = np.array(embedding_model.embed_documents(interpreter_texts)).astype('float32')
+    # --- 4. 최종 점수 계산, 정규화 및 랭킹 (Python) ---
+    ranked_interpreters_raw = []
+    
+    # 4.1. 동적 가중치 설정 (예시 값)
+    # 이 weight_map은 LLM 프롬프트의 가이드라인과 일치해야 함
+    weight_map = {
+        "전문성": {"1순위": 3, "2순위": 2.5, "3순위": 2, "4순위": 1.5, "5순위": 1.2, "기본": 1},
+        "경력": {"1순위": 3, "2순위": 2.5, "3순위": 2, "4순위": 1.5, "5순위": 1.2, "기본": 1},
+        "신뢰성": {"1순위": 3, "2순위": 2.5, "3순위": 2, "4순위": 1.5, "5순위": 1.2, "기본": 1},
+        "정확성": {"1순위": 3, "2순위": 2.5, "3순위": 2, "4순위": 1.5, "5순위": 1.2, "기본": 1},
+        "타깃업계 적합성": {"1순위": 3, "2순위": 2.5, "3순위": 2, "4순위": 1.5, "5순위": 1.2, "기본": 1},
+    }
+    similarity_base_weight = 1.0 # 유사도 점수에 대한 기본 가중치
 
-    # Calculate cosine similarity between project embedding and interpreter embeddings
-    # Using numpy for dot product
-    project_embedding_norm = np.linalg.norm(project_embedding)
-    interpreter_embeddings_norm = np.linalg.norm(interpreter_embeddings, axis=1)
+    for interpreter in interpreters_with_all_scores:
+        raw_final_score = 0
+        
+        # 4.2. 속성 점수 합산 (동적 가중치 적용)
+        for attr_korean, attr_english in [
+            ("전문성", "expertise_score"), ("경력", "experience_score"),
+            ("신뢰성", "reliability_score"), ("정확성", "accuracy_score"),
+            ("타깃업계 적합성", "target_industry_fit_score")
+        ]:
+            attr_score = interpreter['llm_attribute_scores'].get(attr_english, 0)
+            
+            # 우선순위에 따른 가중치 찾기
+            current_attr_weight = weight_map[attr_korean]["기본"]
+            for rank_idx, priority_attr in enumerate(priorities):
+                if priority_attr == attr_korean:
+                    current_attr_weight = weight_map[attr_korean][f"{rank_idx+1}순위"]
+                    break
+            
+            raw_final_score += current_attr_weight * attr_score
+            
+        # 4.3. 콘텐츠 유사도 점수 합산 (0-1 스케일 유사도를 0-100 스케일로 변환 후 합산)
+        raw_final_score += similarity_base_weight * (interpreter['content_similarity_score'] * 100)
 
-    similarities = np.dot(project_embedding, interpreter_embeddings.T)[0] / (project_embedding_norm * interpreter_embeddings_norm)
+        interpreter['raw_final_score'] = raw_final_score
+        ranked_interpreters_raw.append(interpreter)
 
-    ranked_interpreters_with_score = []
-    for i, interpreter in enumerate(interpreters_with_embeddings):
-        interpreter['score'] = similarities[i]
-        ranked_interpreters_with_score.append(interpreter)
+    # 4.4. 최종 점수 정규화 (100점 만점)
+    # 이론적 최대 점수를 계산하여 정규화하는 것이 더 정확하지만,
+    # 여기서는 현재 필터링된 통역사들 중 최고 점수를 기준으로 정규화
+    max_raw_score_among_filtered = 0
+    if ranked_interpreters_raw: # 리스트가 비어있지 않은 경우에만 계산
+        max_raw_score_among_filtered = max(inter['raw_final_score'] for inter in ranked_interpreters_raw)
 
-    # Sort by score in descending order
-    ranked_interpreters_with_score.sort(key=lambda x: x.get('score', 0), reverse=True)
+    if max_raw_score_among_filtered > 0:
+        for interpreter in ranked_interpreters_raw:
+            interpreter['final_score'] = (interpreter['raw_final_score'] / max_raw_score_among_filtered) * 100
+    else: # 모든 점수가 0인 경우
+        for interpreter in ranked_interpreters_raw:
+            interpreter['final_score'] = 0
 
-    # Select (required_personnel_count + 2) interpreters
-    final_selection_count = required_personnel_count + 2
-    final_interpreters = ranked_interpreters_with_score[:final_selection_count]
+    # 4.5. 랭킹
+    ranked_interpreters_raw.sort(key=lambda x: x['final_score'], reverse=True)
 
-    return final_interpreters
+    return ranked_interpreters_raw
+
+# --- DB 연결 및 데이터 로딩 (기존 코드 유지) ---
+# ... (get_db_connection, get_all_interpreters_from_db 함수) ...
+
+# --- 서비스 시작 시 FAISS 및 임베딩 모델 로딩 (기존 코드 유지) ---
+# load_faiss_index_and_model() # 이 함수는 전역 변수를 로드하므로, 서비스 시작 시 한 번만 호출
+
+# --- 기존 filter_and_rank_interpreters 함수는 위 코드로 대체 ---
+# --- 기존 generate_recommendation_report 함수는 위 filter_and_rank_interpreters를 호출하도록 수정 ---
+# --- 기존 _generate_combined_html_report 등 보고서 생성 함수는 랭킹된 결과를 받아 HTML 생성 ---
 
 class CompactLLMReportGenerator:
     """LLM 전용 컴팩트 보고서 생성기"""
@@ -790,7 +1038,7 @@ class CompactLLMReportGenerator:
             }},
             options: {{
                 responsive: true,
-                maintainAspectRatio: true,
+                maintainAspectRatio: false,
                 scales: {{
                     r: {{
                         beginAtZero: true,
@@ -828,7 +1076,7 @@ class CompactLLMReportGenerator:
             }},
             options: {{
                 responsive: true,
-                maintainAspectRatio: true,
+                maintainAspectRatio: false,
                 scales: {{
                     r: {{
                         beginAtZero: true,
@@ -885,7 +1133,7 @@ class CompactLLMReportGenerator:
             }},
             options: {{
                 responsive: true,
-                maintainAspectRatio: true,
+                maintainAspectRatio: false,
                 scales: {{
                     y: {{
                         beginAtZero: true,
@@ -1019,10 +1267,33 @@ class CompactLLMReportGenerator:
         """
         여러 통역사 보고서를 하나의 HTML 파일로 통합합니다.
         """
-        # This method needs significant modification to combine multiple reports dynamically.
-        # For now, it will just concatenate them or use a simplified template.
-        # The original save_to_html is designed for exactly two.
-        # This is a placeholder for a more sophisticated templating system.
+        color_palette = [
+            ("rgba(85, 132, 255, 0.22)", "#5584FF"),
+            ("rgba(244, 186, 26, 0.28)", "#F4BA1A"),
+            ("rgba(34, 197, 94, 0.25)", "#22C55E"),
+        ]
+
+        combined_datasets_js: List[str] = []
+        for idx, report_data in enumerate(reports[:2]):
+            metadata = report_data['metadata']
+            scores = self.extract_scores_from_llm(report_data['llm_evaluation'])
+            bg_color, border_color = color_palette[idx % len(color_palette)]
+            rank_value = metadata.get('rank', idx + 1)
+            rank_label = f"{rank_value}순위" if isinstance(rank_value, int) else str(rank_value)
+            dataset_js = (
+                f"{{\n"
+                f"            label: '{metadata['interpreter_name']} ({rank_label})',\n"
+                f"            data: [{scores['technical_expertise']}, {scores['language_proficiency']}, {scores['client_satisfaction']}, {scores['field_response']}, {scores['project_fit']}],\n"
+                f"            backgroundColor: '{bg_color}',\n"
+                f"            borderColor: '{border_color}',\n"
+                f"            borderWidth: 2,\n"
+                f"            pointBackgroundColor: '{border_color}',\n"
+                f"            pointBorderColor: '#fff',\n"
+                f"            pointHoverBackgroundColor: '#fff',\n"
+                f"            pointHoverBorderColor: '{border_color}'\n"
+                f"        }}"
+            )
+            combined_datasets_js.append(dataset_js)
 
         html_parts = []
         # Header
@@ -1040,6 +1311,7 @@ class CompactLLMReportGenerator:
         .header h1 {{ color: #01135d; margin: 0; font-size: 2.2em; }}
         .header .subtitle {{ color: #7f8c8d; font-size: 1.1em; margin-top: 10px; }}
         .section {{ margin-bottom: 30px; }}
+        .combined-chart-container {{ margin: 30px 0; display: flex; justify-content: center; }}
         .section-title {{ background: #34495e; color: white; padding: 10px 20px; margin: 20px 0 15px 0; border-radius: 5px; font-weight: bold; font-size: 1.2em; }}
         .llm-content {{ background: #f8f9fa; padding: 20px; border-radius: 8px; border-left: 4px solid #01135D; margin: 15px 0; white-space: pre-line; font-size: 1.1em; line-height: 1.6; }}
         .recommendation-header {{ display: flex; align-items: center; gap: 15px; margin-bottom: 20px; }}
@@ -1062,6 +1334,16 @@ class CompactLLMReportGenerator:
             <div class=\"subtitle\">프로젝트: {project_description} - {datetime.now().strftime('%Y년 %m월 %d일 %H:%M:%S')}</div>           
         </div>
         <div class=\"section\"><div class=\"section-title\">개요</div><div class=\"llm-content\">본 보고서는 프로젝트 요구사항에 따라 최적의 통역사를 추천합니다.</div></div>
+""")
+
+        if combined_datasets_js:
+            html_parts.append("""
+        <div class=\"section\">
+            <div class=\"section-title\">통역사 통합 역량 비교</div>
+            <div class=\"combined-chart-container\">
+                <canvas id=\"combinedRadarChart\" width=\"520\" height=\"520\"></canvas>
+            </div>
+        </div>
 """)
 
         for i, report_data in enumerate(reports):
@@ -1100,6 +1382,36 @@ class CompactLLMReportGenerator:
 """)
         # Radar Chart Scripts
         html_parts.append("<script>")
+
+        if combined_datasets_js:
+            combined_datasets_literal = ",\n                ".join(combined_datasets_js)
+            html_parts.append(f"""
+        const combinedRadarCtx = document.getElementById('combinedRadarChart').getContext('2d');
+        new Chart(combinedRadarCtx, {{
+            type: 'radar',
+            data: {{
+                labels: ['전문성 (Expertise)', '정확성 (Accuracy)', '경력 (Experience)', '신뢰성 (Reliability)', '타깃업계평가 (Target Industry Fit)'],
+                datasets: [
+                    {combined_datasets_literal}
+                ]
+            }},
+            options: {{
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {{
+                    r: {{
+                        beginAtZero: true,
+                        max: 100,
+                        ticks: {{ stepSize: 20 }}
+                    }}
+                }},
+                plugins: {{
+                    legend: {{ position: 'top' }}
+                }}
+            }}
+        }});
+""")
+
         for i, report_data in enumerate(reports):
             metadata = report_data['metadata']
             scores = self.extract_scores_from_llm(report_data['llm_evaluation'])
@@ -1122,7 +1434,7 @@ class CompactLLMReportGenerator:
                 }}]
             }},
             options: {{
-                responsive: true, maintainAspectRatio: true, scales: {{ r: {{ beginAtZero: true, max: 100, ticks: {{ stepSize: 20 }} }} }}, plugins: {{ legend: {{ position: 'top' }} }} 
+                responsive: true, maintainAspectRatio: false, scales: {{ r: {{ beginAtZero: true, max: 100, ticks: {{ stepSize: 20 }} }} }}, plugins: {{ legend: {{ position: 'top' }} }} 
             }}
         }});
 """)

@@ -1,6 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, forwardRef } from 'react';
 import axios from '../config/axios-config';
 import { ChevronDownIcon, CloseIcon, CheckIcon, CalendarIcon } from '../components/Icons';
+import ReactDatePicker from 'react-datepicker';
+import { format } from 'date-fns';
+import 'react-datepicker/dist/react-datepicker.css';
 
 interface FormFieldProps {
   label: string;
@@ -9,8 +12,8 @@ interface FormFieldProps {
 }
 
 const FormField: React.FC<FormFieldProps> = ({ label, children, className = '' }) => (
-  <div className={`flex flex-col gap-5 ${className}`}>
-    <label className="font-medium text-lg text-zinc-700">
+  <div className={`flex flex-col w-full ${className}`}>
+    <label className="font-medium text-xl text-zinc-700 mb-5">
       {label}
     </label>
     {children}
@@ -84,9 +87,11 @@ const RadioButton: React.FC<RadioProps> = ({ id, label, name, value, checked = f
 interface ProjectInfoFormProps {
   clientId?: string;
   onSubmit?: (data: any) => void;
+  onGenerating?: () => void;
+  onError?: () => void;
 }
 
-const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit }) => {
+const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, onGenerating, onError }) => {
   const [selectedIndustries, setSelectedIndustries] = useState(['IT/기술/통신']);
   const [isEventTypeOpen, setIsEventTypeOpen] = useState(false);
   const [isIndustryOpen, setIsIndustryOpen] = useState(false);
@@ -104,7 +109,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
   const [requiredPeople, setRequiredPeople] = useState('');
   const [additionalRequests, setAdditionalRequests] = useState('');
 
-  const [eventDate, setEventDate] = useState('');
+  const [eventDate, setEventDate] = useState<Date | null>(null);
 
   const eventTypeRef = useRef<HTMLDivElement>(null);
   const industryRef = useRef<HTMLDivElement>(null);
@@ -245,7 +250,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
       clientId,
       eventType: selectedEventType,
       eventName: eventName || undefined,
-      eventDate: eventDate || undefined,
+      eventDate: eventDate ? format(eventDate, 'yyyy-MM-dd') : undefined,
       requiredPeople: requiredPeople ? parseInt(requiredPeople, 10) : undefined,
       interpretationTypes: selectedInterpretationTypes,
       languages: selectedLanguages, // Send as array, backend will handle
@@ -257,12 +262,50 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
       additionalRequests: additionalRequests || undefined
     };
 
+    const pollRecommendationResult = async (jobId: string) => {
+      const maxAttempts = 120; // 120 * 2s = 240s 최대 대기
+      const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        try {
+          const statusResponse = await axios.get(`/recommendations/${jobId}`);
+          const jobStatus = statusResponse?.data?.status;
+
+          if (jobStatus === 'completed') {
+            return statusResponse.data;
+          }
+
+          if (jobStatus === 'failed') {
+            const message = statusResponse?.data?.message || '추천 보고서 생성에 실패했습니다.';
+            throw new Error(message);
+          }
+
+          // 아직 생성 중
+          await delay(2000);
+        } catch (error) {
+          console.error('추천 보고서 상태 확인 오류:', error);
+          if (axios.isAxiosError(error) && error.response?.status && error.response.status >= 400) {
+            throw error;
+          }
+          if (!axios.isAxiosError(error)) {
+            throw error as Error;
+          }
+          await delay(2000);
+        }
+      }
+
+      throw new Error('추천 보고서 생성이 예상보다 오래 걸리고 있습니다. 잠시 후 다시 시도해주세요.');
+    };
+
     try {
+      onGenerating?.();
+
       const projectRequestResponse = await axios.post('/project-requests', projectRequestPayload);
 
       if (!projectRequestResponse?.data?.success) {
         console.error('Project request submission failed:', projectRequestResponse?.data);
         alert(projectRequestResponse?.data?.message || '프로젝트 정보를 저장하지 못했습니다. 다시 시도해주세요.');
+        onError?.();
         return;
       }
 
@@ -276,15 +319,30 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
       const recommendationResponse = await axios.post('/recommendations', recommendationPayload, {
         headers: {
           'Content-Type': 'application/json'
-        },
-        responseType: 'text'
+        }
       });
 
-      const recommendationHtml = recommendationResponse?.data;
+      let recommendationHtml: string | null = null;
+
+      if (typeof recommendationResponse?.data === 'string') {
+        recommendationHtml = recommendationResponse.data;
+      } else {
+        const jobId = recommendationResponse?.data?.jobId;
+        if (!jobId) {
+          console.error('추천 보고서 작업 ID가 응답에 없습니다:', recommendationResponse?.data);
+          alert('추천 보고서 생성 요청이 정상적으로 처리되지 않았습니다.');
+          onError?.();
+          return;
+        }
+
+        const jobResult = await pollRecommendationResult(jobId);
+        recommendationHtml = jobResult?.html;
+      }
 
       if (!recommendationHtml || typeof recommendationHtml !== 'string') {
         alert('추천 보고서 생성에 실패했습니다.');
         console.error('Failed to generate report: empty HTML response');
+        onError?.();
         return;
       }
 
@@ -295,7 +353,12 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
       });
     } catch (error) {
       console.error('Error submitting form:', error);
-      alert('오류가 발생했습니다. 콘솔을 확인해주세요.');
+      if (axios.isAxiosError(error)) {
+        alert(error.response?.data?.message || error.message || '오류가 발생했습니다. 콘솔을 확인해주세요.');
+      } else {
+        alert((error as Error).message || '오류가 발생했습니다. 콘솔을 확인해주세요.');
+      }
+      onError?.();
     }
   };
 
@@ -324,14 +387,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
   return (
     <section className="min-h-screen flex items-center justify-center py-10 sm:py-12 lg:py-16">
       <div className="w-full max-w-[125rem] mx-auto bg-white border border-gray-200/80 rounded-2xl !p-24 md:!p-32 lg:!p-36 shadow-md">
-        <h1 className="text-3xl font-bold text-zinc-800 !mb-10 text-left" style={{ marginBottom: '100px !important' }}>프로젝트 정보 입력</h1>
+        <h1 className="text-3xl font-bold text-zinc-800 !mb-8 text-left">프로젝트 정보 입력</h1>
         <form onSubmit={handleSubmit} className="flex flex-col lg:flex-row gap-20">
 
           {/* Left Column */}
           <div className="flex-1 flex flex-col gap-9 mr-10">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-9">
-                <FormField label="행사 종류">
-                    <div className="relative" ref={eventTypeRef}>
+                <FormField label="행사 종류" className="min-w-0">
+                    <div className="relative w-full" ref={eventTypeRef}>
                         <button
                             type="button"
                             onClick={() => setIsEventTypeOpen(!isEventTypeOpen)}
@@ -365,36 +428,23 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                         )}
                     </div>
                 </FormField>
-                <FormField label="행사 날짜" className="-mr-8">
-                    <div className="relative z-10 w-full" style={{ minWidth: '260px', width: '100%' }}>
-                        <input
+                <FormField label="행사 날짜" className="min-w-0">
+                    <div className="relative z-10 w-full">
+                        <ReactDatePicker
                             id="event-date"
-                            type="text"
-                            placeholder="YY/MM/DD"
-                            onFocus={(e) => {
-                                e.currentTarget.type = 'date';
-                                try { e.currentTarget.showPicker(); } catch (e) { /* Fallback for browsers that don't support showPicker() */ }
-                            }}
-                            onBlur={(e) => {
-                                if (!e.currentTarget.value) {
-                                    e.currentTarget.type = 'text';
-                                }
-                            }}
-                            onChange={(e) => setEventDate(e.target.value)}
-                            value={eventDate}
-                            className={`${baseControlClasses} pr-10`}
-                            style={{
-                                colorScheme: 'light',
-                                minWidth: '100%',
-                                width: '100%',
-                                WebkitAppearance: 'none',
-                                MozAppearance: 'textfield',
-                                maxWidth: '100%'
-                            }}
+                            selected={eventDate}
+                            onChange={(date) => setEventDate(date)}
+                            dateFormat="yyyy/MM/dd"
+                            placeholderText="YY/MM/DD"
+                            className={`${baseControlClasses} pr-12`}
+                            wrapperClassName="block w-full"
+                            popperClassName="react-datepicker-popper"
+                            autoComplete="off"
+                            isClearable
                         />
-                        <label htmlFor="event-date" className="absolute inset-y-0 right-0 flex items-center pr-4 text-slate-400">
+                        <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4 text-slate-400">
                            <CalendarIcon className="h-6 w-6" />
-                        </label>
+                        </span>
                     </div>
                 </FormField>
              </div>
@@ -460,8 +510,8 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                 </div>
             </FormField>
 
-            <FormField label="산업분야(최대 3개 선택가능)" className="-mr-5">
-                <div className="relative" ref={industryRef}>
+            <FormField label="산업분야(최대 3개 선택가능)">
+                <div className="relative w-full" ref={industryRef}>
                     <button
                         type="button"
                         onClick={() => setIsIndustryOpen(!isIndustryOpen)}
@@ -471,31 +521,33 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                         <ChevronDownIcon className="h-5 w-5 text-slate-400" />
                     </button>
                     {isIndustryOpen && (
-                        <div className="absolute z-10 w-auto mt-1 bg-white border border-black/20 rounded-lg shadow-lg p-3 flex gap-6">
-                            {industryColumns.map((column, colIndex) => (
-                                <div key={colIndex} className="flex flex-col gap-2">
-                                    {column.map((industry, index) => {
-                                        const isSelected = selectedIndustries.includes(industry);
-                                        return (
-                                            <div
-                                                key={industry}
-                                                onClick={() => handleIndustrySelect(industry)}
-                                                className={`p-3 rounded-lg cursor-pointer text-lg flex items-center gap-4 transition-colors hover:bg-gray-100 whitespace-nowrap
-                                                    ${index === 0 && colIndex === 0 ? 'bg-gray-200/80' : ''}
-                                                    ${isSelected ? 'text-[#1455FE]' : 'text-[#6B6B6B]'}
-                                                `}
-                                            >
-                                                <div className={`w-5 h-5 border-[1.5px] rounded-sm flex-shrink-0 flex items-center justify-center
-                                                    ${isSelected ? 'border-[#1455FE] bg-[#1455FE]' : 'border-[#A3A3A3]'}
-                                                `}>
-                                                    {isSelected && <CheckIcon className="w-3 h-3 text-white" />}
+                        <div className="absolute z-10 w-full mt-1 bg-white border border-black/20 rounded-lg shadow-lg p-3">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-6">
+                                {industryColumns.map((column, colIndex) => (
+                                    <div key={colIndex} className="grid grid-cols-1 gap-2">
+                                        {column.map((industry, index) => {
+                                            const isSelected = selectedIndustries.includes(industry);
+                                            return (
+                                                <div
+                                                    key={industry}
+                                                    onClick={() => handleIndustrySelect(industry)}
+                                                    className={`p-3 rounded-lg cursor-pointer text-lg flex items-center gap-4 transition-colors hover:bg-gray-100 whitespace-normal
+                                                        ${index === 0 && colIndex === 0 ? 'bg-gray-200/80' : ''}
+                                                        ${isSelected ? 'text-[#1455FE]' : 'text-[#6B6B6B]'}
+                                                    `}
+                                                >
+                                                    <div className={`w-5 h-5 border-[1.5px] rounded-sm flex-shrink-0 flex items-center justify-center
+                                                        ${isSelected ? 'border-[#1455FE] bg-[#1455FE]' : 'border-[#A3A3A3]'}
+                                                    `}>
+                                                        {isSelected && <CheckIcon className="w-3 h-3 text-white" />}
+                                                    </div>
+                                                    <span>{industry}</span>
                                                 </div>
-                                                <span>{industry}</span>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            ))}
+                                            );
+                                        })}
+                                    </div>
+                                ))}
+                            </div>
                         </div>
                     )}
                 </div>

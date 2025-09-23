@@ -1,19 +1,25 @@
 # CommuniLab Backend API Dockerfile
-FROM node:18-alpine
+FROM node:18-bullseye
 
 # 작업 디렉토리 설정
 WORKDIR /app
 
 # 시스템 패키지 업데이트 및 필수 도구 설치
-RUN apk update && apk add --no-cache \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     postgresql-client \
     python3 \
-    py3-pip \
-    && rm -rf /var/cache/apk/*
+    python3-pip \
+    && rm -rf /var/lib/apt/lists/*
 
 # Python dependencies
-RUN pip3 install --no-cache-dir --break-system-packages boto3 requests
+RUN pip3 install --no-cache-dir \
+    boto3 \
+    requests \
+    faiss-cpu \
+    langchain-community \
+    pandas \
+    psycopg2-binary
 
 # 패키지 정보 복사 및 의존성 설치
 COPY package*.json ./
@@ -34,8 +40,8 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:${PORT}/health || exit 1
 
 # 비특권 사용자 생성 및 전환
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S communilab -u 1001
+RUN groupadd -g 1001 nodejs && \
+    useradd -m -u 1001 -g nodejs communilab
 
 # 앱 디렉토리 권한 설정
 RUN chown -R communilab:nodejs /app

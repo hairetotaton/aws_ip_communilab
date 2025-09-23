@@ -494,11 +494,11 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
     primary_name = escape(primary.get("interpreterName", "1순위 추천 통역사"))
     secondary_name = escape(secondary.get("interpreterName", "2순위 추천 통역사")) if secondary else ""
 
-    primary_dataset = f"{{\n                        label: '{primary_name} (1순위)',\n                        data: [{radar_values(primary_scores)}, {primary_scores['overall_score']}],\n                        backgroundColor: '#5584FF',\n                        borderColor: '#5584FF',\n                        borderWidth: 1\n                    }}"
+    primary_dataset = f"{{\n                        label: '{primary_name} (1순위)',\n                        data: [{radar_values(primary_scores)}],\n                        backgroundColor: 'rgba(85, 132, 255, 0.22)',\n                        borderColor: '#5584FF',\n                        borderWidth: 2,\n                        pointBackgroundColor: '#5584FF',\n                        pointBorderColor: '#fff',\n                        pointHoverBackgroundColor: '#fff',\n                        pointHoverBorderColor: '#5584FF'\n                    }}"
 
     secondary_dataset = ""
     if secondary:
-        secondary_dataset = (",") + f"\n                    {{\n                        label: '{secondary_name} (2순위)',\n                        data: [{radar_values(secondary_scores)}, {secondary_scores['overall_score']}],\n                        backgroundColor: '#F4BA1A',\n                        borderColor: '#F4BA1A',\n                        borderWidth: 1\n                    }}"
+        secondary_dataset = (",") + f"\n                    {{\n                        label: '{secondary_name} (2순위)',\n                        data: [{radar_values(secondary_scores)}],\n                        backgroundColor: 'rgba(244, 186, 26, 0.3)',\n                        borderColor: '#F4BA1A',\n                        borderWidth: 2,\n                        pointBackgroundColor: '#F4BA1A',\n                        pointBorderColor: '#fff',\n                        pointHoverBackgroundColor: '#fff',\n                        pointHoverBorderColor: '#F4BA1A'\n                    }}"
 
     secondary_chart_section = ""
     if secondary:
@@ -708,11 +708,19 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             color: #01135D;
         }}
         .recommendation-title.secondary {{ color: #2c3e50; }}
-        .comparison-chart-container {{ margin: 30px 0; }}
+        .combined-chart-container {{
+            margin: 30px 0;
+            display: flex;
+            justify-content: center;
+        }}
+        .combined-chart-container .chart-wrapper,
+        .chart-section {{
+            height: 360px;
+        }}
         canvas {{
             width: 100% !important;
-            height: auto !important;
-            min-height: 320px;
+            height: 100% !important;
+            min-height: 0;
         }}
         .footer {{
             text-align: center;
@@ -725,7 +733,8 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
         @media (max-width: 768px) {{
             .flex-container {{ flex-direction: column; }}
             .chart-wrapper {{ min-width: 260px; }}
-            canvas {{ min-height: 240px; }}
+            .combined-chart-container .chart-wrapper,
+            .chart-section {{ height: 280px; }}
         }}
     </style>
 </head>
@@ -741,9 +750,11 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             <div class=\"llm-content\">{primary_overview_html}</div>
         </div>
 
-        <div class=\"comparison-chart-container\">
-            <div class=\"section-title\">통역사 역량 비교 분석</div>
-            <canvas id=\"comparisonChart\"></canvas>
+        <div class=\"combined-chart-container\">
+            <div class=\"chart-wrapper\">
+                <div class=\"section-title\">통역사 통합 역량 비교</div>
+                <canvas id=\"combinedRadarChart\"></canvas>
+            </div>
         </div>
 
         <div class=\"section\">
@@ -815,11 +826,11 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
 
         {secondary_radar_dataset}
 
-        const comparisonCtx = document.getElementById('comparisonChart').getContext('2d');
-        new Chart(comparisonCtx, {{
-            type: 'bar',
+        const combinedRadarCtx = document.getElementById('combinedRadarChart').getContext('2d');
+        new Chart(combinedRadarCtx, {{
+            type: 'radar',
             data: {{
-                labels: ['전문성 (Expertise)', '정확성 (Accuracy)', '경력 (Experience)', '신뢰성 (Reliability)', '타깃업계평가 (Target Industry Fit)', '종합 점수'],
+                labels: ['전문성 (Expertise)', '정확성 (Accuracy)', '경력 (Experience)', '신뢰성 (Reliability)', '타깃업계평가 (Target Industry Fit)'],
                 datasets: [
                     {primary_dataset}{secondary_dataset}
                 ]
@@ -828,15 +839,14 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: {{
-                    y: {{
+                    r: {{
                         beginAtZero: true,
                         max: 100,
                         ticks: {{ stepSize: 20 }}
                     }}
                 }},
                 plugins: {{
-                    legend: {{ position: 'top' }},
-                    title: {{ display: true, text: '1순위 vs 2순위 통역사 역량 비교' }}
+                    legend: {{ position: 'top' }}
                 }}
             }}
         }});

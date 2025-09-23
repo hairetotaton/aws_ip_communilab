@@ -6,6 +6,7 @@ import CognitoLoginPage from './pages/CognitoLoginPage';
 import AdminDashboard from './pages/AdminDashboard';
 import InfoPanel from './components/InfoPanel';
 import SignUpForm from './components/SignUpForm';
+import GeneratingReportPage from './pages/GeneratingReportPage';
 import ProjectInfoForm from './pages/ProjectInfoForm';
 import RecommendationReportPage from './pages/RecommendationReportPage';
 import { setupAxiosDefaults } from './config/axios-config';
@@ -23,7 +24,7 @@ export interface ClientData {
 
 // Beautiful UI Component - Original Client Portal
 const BeautifulClientPortal: React.FC = () => {
-  const [currentStep, setCurrentStep] = useState<'signup' | 'project' | 'recommendations'>('signup');
+  const [currentStep, setCurrentStep] = useState<'signup' | 'project' | 'generating' | 'recommendations'>('signup');
   const [clientData, setClientData] = useState<ClientData | null>(null);
   const [projectFormData, setProjectFormData] = useState<any | null>(null);
   const [recommendationResult, setRecommendationResult] = useState<{ html: string; url: string } | null>(null);
@@ -45,27 +46,31 @@ const BeautifulClientPortal: React.FC = () => {
     console.log('🎯 Setting step to: project');
   };
 
-  const handleProjectSubmit = async (projectData: any) => {
-    if (projectData?.recommendationHtml) {
-      setProjectFormData(projectData.projectInput);
-      const blob = new Blob([projectData.recommendationHtml], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
-      setRecommendationResult((previous) => {
-        if (previous?.url) {
-          URL.revokeObjectURL(previous.url);
-        }
-        return {
-          html: projectData.recommendationHtml,
-          url
-        };
-      });
-      setCurrentStep('recommendations');
-      return;
-    }
+  const handleProjectGenerating = useCallback(() => {
+    setCurrentStep('generating');
+  }, []);
 
-    console.warn('프로젝트 제출 결과에 HTML 보고서가 포함되지 않았습니다.');
-    alert('보고서 생성 결과를 확인할 수 없습니다. 다시 시도해주세요.');
-  };
+  const handleProjectError = useCallback(() => {
+    setCurrentStep('project');
+  }, []);
+
+  const handleProjectSubmit = useCallback((projectData: any) => {
+    setProjectFormData(projectData.projectInput);
+    const blob = new Blob([projectData.recommendationHtml], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+
+    setRecommendationResult((previous) => {
+      if (previous?.url) {
+        URL.revokeObjectURL(previous.url);
+      }
+      return {
+        html: projectData.recommendationHtml,
+        url
+      };
+    });
+
+    setCurrentStep('recommendations');
+  }, []);
 
   const clearRecommendationResult = useCallback(() => {
     setRecommendationResult((previous) => {
@@ -113,10 +118,19 @@ const BeautifulClientPortal: React.FC = () => {
     return (
       <main className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 font-sans flex items-center justify-center p-4">
         <div className="w-full flex items-center justify-center">
-          <ProjectInfoForm clientId={clientData.id} onSubmit={handleProjectSubmit} />
+          <ProjectInfoForm
+            clientId={clientData.id}
+            onSubmit={handleProjectSubmit}
+            onGenerating={handleProjectGenerating}
+            onError={handleProjectError}
+          />
         </div>
       </main>
     );
+  }
+
+  if (currentStep === 'generating') {
+    return <GeneratingReportPage companyName={clientData?.companyName} />;
   }
 
   // Render the Beautiful UI signup form

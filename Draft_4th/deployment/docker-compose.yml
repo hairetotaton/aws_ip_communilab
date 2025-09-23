@@ -1,5 +1,3 @@
-name: communilab
-
 services:
   init-db:
     image: postgres:16-alpine
@@ -38,6 +36,7 @@ services:
     volumes:
       - ./backend/database/schemas:/database/schemas:ro
       - ./logs/backend:/app/logs
+      - ./faiss_ollama_index:/app/faiss_ollama_index:ro
     networks:
       - communilab-network
 
@@ -88,7 +87,7 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.30.0.0/16
+        - subnet: 172.50.0.0/16
 
 volumes:
   portainer_data:

@@ -222,7 +222,7 @@ const StyledSignUpForm: React.FC<StyledSignUpFormProps> = ({ onSuccess }) => {
                     lineHeight: '20px',
                     letterSpacing: '0.25px',
                     color: '#000000',
-                    marginBottom: '5.73px'
+                    marginBottom: '10px'
                   }}
                   className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"
                 />
@@ -290,7 +290,7 @@ const StyledSignUpForm: React.FC<StyledSignUpFormProps> = ({ onSuccess }) => {
                     lineHeight: '20px',
                     letterSpacing: '0.25px',
                     color: '#000000',
-                    marginBottom: '5.73px'
+                    marginBottom: '10px'
                   }}
                   className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"
                 />

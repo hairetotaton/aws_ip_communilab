@@ -3,9 +3,22 @@ const router = express.Router();
 const { recommendInterpreters } = require('../services/recommendationService');
 const path = require('path');
 const { spawn } = require('child_process');
+const { randomUUID } = require('crypto');
 
 const PYTHON_EXEC = process.env.PYTHON_PATH || 'python3';
 const REPORT_GENERATOR_PATH = path.join(__dirname, '..', '..', 'python', 'report_generator.py');
+const JOB_TTL_MS = Number(process.env.RECOMMENDATION_JOB_TTL_MS || 1000 * 60 * 60); // default 1hr
+
+const recommendationJobs = new Map();
+
+function sweepExpiredJobs() {
+  const now = Date.now();
+  for (const [jobId, job] of recommendationJobs.entries()) {
+    if (job.createdAt && now - job.createdAt > JOB_TTL_MS) {
+      recommendationJobs.delete(jobId);
+    }
+  }
+}
 
 function generateReport(project, interpreters) {
   return new Promise((resolve, reject) => {
@@ -51,6 +64,9 @@ function generateReport(project, interpreters) {
 }
 
 router.post('/', async (req, res) => {
+  sweepExpiredJobs();
+
+  const overallStart = process.hrtime.bigint();
   try {
     const {
       clientId,
@@ -112,32 +128,54 @@ router.post('/', async (req, res) => {
       additionalRequests
     };
 
-    const result = await recommendInterpreters(recommendationInput);
+    const jobId = randomUUID();
+    recommendationJobs.set(jobId, {
+      status: 'pending',
+      createdAt: Date.now(),
+      clientId,
+      logStartTime: overallStart
+    });
 
-    let reportHtml = '';
-    try {
-      const interpretersForReport = (result.recommendations || []).map((item, index) => ({
-        rank: index + 1,
-        name: item.name,
-        talentId: item.talentId,
-        scores: {
-          score: item.score,
-          industryScore: item.industryScore,
-          similarityScore: item.similarityScore,
-          experienceScore: item.experienceScore,
-          ratingScore: item.ratingScore
-        },
-        priorityBreakdown: item.priorityBreakdown || {},
-        matchedIndustries: item.matchedIndustries || [],
-        matchedLanguages: item.matchedLanguages || [],
-        matchedInterpretationTypes: item.matchedInterpretationTypes || [],
-        reasons: item.reasons || [],
-        clientFeedbackText: item.profile?.clientFeedbackText,
-        comlabFeedbackText: item.profile?.comlabFeedbackText
-      }));
+    res.status(202).json({
+      success: true,
+      jobId
+    });
 
-      if (interpretersForReport.length > 0) {
-        reportHtml = await generateReport({
+    (async () => {
+      try {
+        const result = await recommendInterpreters(recommendationInput);
+
+        const interpretersForReport = (result.recommendations || []).map((item, index) => ({
+          rank: index + 1,
+          name: item.name,
+          talentId: item.talentId,
+          scores: {
+            score: item.score,
+            industryScore: item.industryScore,
+            similarityScore: item.similarityScore,
+            experienceScore: item.experienceScore,
+            ratingScore: item.ratingScore
+          },
+          priorityBreakdown: item.priorityBreakdown || {},
+          matchedIndustries: item.matchedIndustries || [],
+          matchedLanguages: item.matchedLanguages || [],
+          matchedInterpretationTypes: item.matchedInterpretationTypes || [],
+          reasons: item.reasons || [],
+          clientFeedbackText: item.profile?.clientFeedbackText,
+          comlabFeedbackText: item.profile?.comlabFeedbackText
+        }));
+
+        if (interpretersForReport.length === 0) {
+          recommendationJobs.set(jobId, {
+            status: 'failed',
+            createdAt: Date.now(),
+            error: '추천 결과가 없습니다.'
+          });
+          return;
+        }
+
+        const reportStart = process.hrtime.bigint();
+        const reportHtml = await generateReport({
           eventType,
           industries,
           languages,
@@ -145,35 +183,86 @@ router.post('/', async (req, res) => {
           additionalRequests,
           requiredPeople
         }, interpretersForReport);
+        const reportEnd = process.hrtime.bigint();
+        const reportDurationMs = Number(reportEnd - reportStart) / 1_000_000;
+
+        const overallDurationMs = Number(process.hrtime.bigint() - overallStart) / 1_000_000;
+        console.log(
+          `추천 응답 완료: ${clientId} / 총 소요 ${overallDurationMs.toFixed(0)}ms (보고서 ${reportDurationMs.toFixed(0)}ms 포함)`
+        );
+
+        recommendationJobs.set(jobId, {
+          status: 'completed',
+          createdAt: Date.now(),
+          html: reportHtml,
+          recommendationInput,
+          interpreters: interpretersForReport,
+          durations: {
+            totalMs: overallDurationMs,
+            reportMs: reportDurationMs
+          }
+        });
+      } catch (jobError) {
+        console.error('추천 보고서 생성 파이프라인 오류:', jobError);
+        recommendationJobs.set(jobId, {
+          status: 'failed',
+          createdAt: Date.now(),
+          error: jobError.message || '보고서 생성 실패'
+        });
       }
-    } catch (reportError) {
-      console.error('추천 보고서 생성 파이프라인 오류:', reportError);
-      throw reportError;
-    }
+    })();
 
-    if (reportHtml) {
-      return res.status(200).type('text/html').send(reportHtml);
-    }
-
-    const emptyReportHtml = `<!DOCTYPE html>
-<html lang="ko">
-<head><meta charset="UTF-8"><title>추천 결과 없음</title></head>
-<body>
-  <h1>추천 결과가 없습니다</h1>
-  <p>요청하신 조건에 맞는 통역사를 찾지 못했습니다.</p>
-</body>
-</html>`;
-
-    return res.status(200).type('text/html').send(emptyReportHtml);
-    
   } catch (error) {
     console.error('추천 생성 오류:', error);
+    const failureDurationMs = Number(process.hrtime.bigint() - overallStart) / 1_000_000;
+    console.error(`추천 생성 실패: ${failureDurationMs.toFixed(0)}ms 경과 (clientId: ${req.body?.clientId || 'unknown'})`);
     res.status(500).type('application/json').send({
       success: false,
       message: '추천 보고서 생성 중 오류가 발생했습니다.',
       error: error.message
     });
   }
+});
+
+router.get('/:jobId', (req, res) => {
+  sweepExpiredJobs();
+
+  const { jobId } = req.params;
+  const job = recommendationJobs.get(jobId);
+
+  if (!job) {
+    return res.status(404).json({
+      success: false,
+      status: 'not_found',
+      message: '유효하지 않은 작업 ID 입니다.'
+    });
+  }
+
+  if (job.status === 'pending') {
+    return res.status(202).json({
+      success: true,
+      status: 'pending'
+    });
+  }
+
+  if (job.status === 'failed') {
+    recommendationJobs.delete(jobId);
+    return res.status(500).json({
+      success: false,
+      status: 'failed',
+      message: job.error || '추천 보고서 생성에 실패했습니다.'
+    });
+  }
+
+  recommendationJobs.delete(jobId);
+  return res.status(200).json({
+    success: true,
+    status: 'completed',
+    html: job.html,
+    recommendationInput: job.recommendationInput,
+    interpreters: job.interpreters,
+    durations: job.durations
+  });
 });
 
 module.exports = router;

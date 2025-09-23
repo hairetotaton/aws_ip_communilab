@@ -1,7 +1,10 @@
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 
 const INTERPRETER_DATA_PATH = path.join(__dirname, '..', '..', 'data', 'interpreters.json');
+const PYTHON_EXEC = process.env.PYTHON_PATH || 'python3';
+const FAISS_RANKER_PATH = path.join(__dirname, '..', '..', 'python', 'faiss_ranker.py');
 
 const INDUSTRY_KEY_MAP = {
   'IT/기술/통신': 'pjt_it',
@@ -57,6 +60,71 @@ const INTERPRETATION_KEYWORDS = {
   '전화통역': ['전화통역', '전화 통역', 'remote', 'phone'],
   '화상통역': ['화상통역', '화상 통역', 'video', 'remote video']
 };
+
+function runFaissRanking(queryText, candidateIds = [], topK = 20) {
+  return new Promise((resolve) => {
+    if (!queryText || !queryText.trim() || !candidateIds || candidateIds.length === 0) {
+      resolve({});
+      return;
+    }
+
+    const subprocess = spawn(PYTHON_EXEC, [FAISS_RANKER_PATH], {
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+
+    let stdout = '';
+    let stderr = '';
+
+    subprocess.stdout.on('data', (chunk) => {
+      stdout += chunk.toString();
+    });
+
+    subprocess.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+
+    subprocess.on('error', (error) => {
+      console.error('FAISS ranking process error:', error);
+      resolve({});
+    });
+
+    subprocess.on('close', (code) => {
+      if (code !== 0) {
+        if (stderr.trim()) {
+          console.error('FAISS ranking stderr:', stderr.trim());
+        }
+        resolve({});
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(stdout || '{}');
+        const scores = {};
+        (parsed.results || []).forEach((item) => {
+          if (item && item.talentId) {
+            scores[item.talentId] = Number(item.score) || 0;
+          }
+        });
+        resolve(scores);
+      } catch (parseError) {
+        console.error('FAISS ranking parse error:', parseError);
+        if (stderr.trim()) {
+          console.error('FAISS ranking stderr:', stderr.trim());
+        }
+        resolve({});
+      }
+    });
+
+    const payload = {
+      query: queryText,
+      candidate_ids: candidateIds,
+      top_k: topK
+    };
+
+    subprocess.stdin.write(JSON.stringify(payload));
+    subprocess.stdin.end();
+  });
+}
 
 function loadInterpreterData() {
   const raw = fs.readFileSync(INTERPRETER_DATA_PATH, 'utf-8');
@@ -260,6 +328,27 @@ async function recommendInterpreters(payload = {}) {
     }
   }
 
+  const candidateTalentIds = candidates
+    .map((interpreter) => interpreter.talentId)
+    .filter((talentId) => typeof talentId === 'string' && talentId.trim().length > 0);
+
+  const embeddingQuerySegments = [];
+  if (normalizedPriorities.length > 0) {
+    embeddingQuerySegments.push(normalizedPriorities.join(' -> '));
+  }
+  if (additionalRequests) {
+    embeddingQuerySegments.push(additionalRequests);
+  }
+  const embeddingQueryText = embeddingQuerySegments.join(' | ') || queryText;
+
+  let faissScores = {};
+  try {
+    const topK = Math.min(Math.max(20, candidateTalentIds.length), 200);
+    faissScores = await runFaissRanking(embeddingQueryText, candidateTalentIds, topK);
+  } catch (error) {
+    console.error('FAISS ranking invocation failed:', error);
+  }
+
   const weights = normalizedPriorities.length > 0 ? PRIORITY_WEIGHTS.slice(0, normalizedPriorities.length) : PRIORITY_WEIGHTS.slice(0, 3);
   const normalizedWeights = (() => {
     const targetWeights = normalizedPriorities.length > 0 ? weights : [0.4, 0.35, 0.25];
@@ -282,7 +371,10 @@ async function recommendInterpreters(payload = {}) {
       ? industryMatches.reduce((sum, match) => sum + match.normalizedScore, 0) / industryMatches.length
       : normalizedIndustries.length > 0 ? 0 : 0.5;
 
-    const similarityScore = cosineSimilarity(interpreter.freq, queryFreq);
+    const faissScore = faissScores[interpreter.talentId];
+    const similarityScore = Number.isFinite(faissScore)
+      ? faissScore
+      : cosineSimilarity(interpreter.freq, queryFreq);
 
     const experienceScore = interpreter.experienceLength / stats.maxExperienceLength;
 

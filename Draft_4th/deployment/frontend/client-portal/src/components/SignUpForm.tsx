@@ -109,14 +109,14 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
         borderRight: '1px solid #E1E2FF'
       }}
     >
-      <div style={{ width: '358.75px' }}>
+      <div style={{ width: '450px' }}>
         {/* Header */}
         <div style={{ marginBottom: '40px' }}>
           <h2 
             style={{
               fontFamily: 'Alexandria, sans-serif',
               fontWeight: 600,
-              fontSize: '25.85px',
+              fontSize: '29.85px',
               lineHeight: '100%',
               color: '#404040',
               marginBottom: '15px'
@@ -128,7 +128,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
             style={{
               fontFamily: 'Roboto, sans-serif',
               fontWeight: 400,
-              fontSize: '12px',
+              fontSize: '18px',
               lineHeight: '16px',
               letterSpacing: '0.4px',
               color: '#404040'
@@ -140,16 +140,16 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
 
         <form onSubmit={handleSubmit}>
           {/* Form Container */}
-          <div style={{ height: '288.91px', marginBottom: '30px' }}>
+          <div style={{ height: 'auto', marginBottom: '40px' }}>
             
             {/* 성함 Section */}
-            <div style={{ height: '58.36px', marginBottom: '20px' }}>
+            <div style={{ height: '58.36px', marginBottom: '40px' }}>
               <label 
                 style={{
                   display: 'block',
                   fontFamily: 'Inter, sans-serif',
                   fontWeight: 500,
-                  fontSize: '14px',
+                  fontSize: '19px',
                   lineHeight: '140%',
                   color: '#000000',
                   marginBottom: '8px',
@@ -167,7 +167,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                 onChange={(e) => handleInputChange('name', e.target.value)}
                 required
                 style={{
-                  width: '358.75px',
+                  width: '450px',
                   height: '35.4px',
                   padding: '0 16px',
                   background: '#FFFFFF',
@@ -175,8 +175,8 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   borderRadius: '5px',
                   fontFamily: 'Roboto, sans-serif',
                   fontWeight: 400,
-                  fontSize: '14px',
-                  lineHeight: '20px',
+                  fontSize: '20px',
+                  lineHeight: '24px',
                   letterSpacing: '0.25px',
                   color: '#000000'
                 }}
@@ -185,13 +185,13 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
             </div>
             
             {/* 회사정보 Section */}
-            <div style={{ height: '99.11px', marginBottom: '20px' }}>
+            <div style={{ height: '99.11px', marginBottom: '40px' }}>
               <label 
                 style={{
                   display: 'block',
                   fontFamily: 'Inter, sans-serif',
                   fontWeight: 500,
-                  fontSize: '14px',
+                  fontSize: '19px',
                   lineHeight: '140%',
                   color: '#000000',
                   marginBottom: '8px',
@@ -209,7 +209,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   value={formData.companyName}
                   onChange={(e) => handleInputChange('companyName', e.target.value)}
                   style={{
-                    width: '358.75px',
+                    width: '450px',
                     height: '35.4px',
                     padding: '0 16px',
                     background: '#FFFFFF',
@@ -217,8 +217,8 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                     borderRadius: '5px',
                     fontFamily: 'Roboto, sans-serif',
                     fontWeight: 400,
-                    fontSize: '14px',
-                    lineHeight: '20px',
+                  fontSize: '20px',
+                  lineHeight: '24px',
                     letterSpacing: '0.25px',
                     color: '#000000',
                     marginBottom: '5.73px'
@@ -233,7 +233,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   value={formData.jobTitle}
                   onChange={(e) => handleInputChange('jobTitle', e.target.value)}
                   style={{
-                    width: '358.75px',
+                    width: '450px',
                     height: '35.4px',
                     padding: '0 16px',
                     background: '#FFFFFF',
@@ -241,8 +241,8 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                     borderRadius: '5px',
                     fontFamily: 'Roboto, sans-serif',
                     fontWeight: 400,
-                    fontSize: '14px',
-                    lineHeight: '20px',
+                  fontSize: '20px',
+                  lineHeight: '24px',
                     letterSpacing: '0.25px',
                     color: '#000000'
                   }}
@@ -258,7 +258,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   display: 'block',
                   fontFamily: 'Inter, sans-serif',
                   fontWeight: 500,
-                  fontSize: '14px',
+                  fontSize: '19px',
                   lineHeight: '140%',
                   color: '#000000',
                   marginBottom: '8px',
@@ -277,7 +277,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   onChange={(e) => handleInputChange('email', e.target.value)}
                   required
                   style={{
-                    width: '358.75px',
+                    width: '450px',
                     height: '35.4px',
                     padding: '0 16px',
                     background: '#FFFFFF',
@@ -285,8 +285,8 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                     borderRadius: '5px',
                     fontFamily: 'Roboto, sans-serif',
                     fontWeight: 400,
-                    fontSize: '14px',
-                    lineHeight: '20px',
+                  fontSize: '20px',
+                  lineHeight: '24px',
                     letterSpacing: '0.25px',
                     color: '#000000',
                     marginBottom: '5.73px'
@@ -302,7 +302,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   onChange={(e) => handleInputChange('phone', e.target.value)}
                   required
                   style={{
-                    width: '358.75px',
+                    width: '450px',
                     height: '35.4px',
                     padding: '0 16px',
                     background: '#FFFFFF',
@@ -310,8 +310,8 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                     borderRadius: '5px',
                     fontFamily: 'Roboto, sans-serif',
                     fontWeight: 400,
-                    fontSize: '14px',
-                    lineHeight: '20px',
+                    fontSize: '20px',
+                    lineHeight: '24px',
                     letterSpacing: '0.25px',
                     color: '#000000'
                   }}
@@ -331,7 +331,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                 backgroundColor: '#FFE5E5',
                 border: '1px solid #FF5555',
                 color: '#CC0000',
-                fontSize: '12px',
+                fontSize: '20px',
                 fontFamily: 'Roboto, sans-serif'
               }}
             >
@@ -348,7 +348,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                 backgroundColor: '#E5F5E5',
                 border: '1px solid #55CC55',
                 color: '#008800',
-                fontSize: '12px',
+                fontSize: '20px',
                 fontFamily: 'Roboto, sans-serif'
               }}
             >
@@ -362,14 +362,14 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
             disabled={isSubmitting}
             className="flex justify-center items-center gap-2 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-md"
             style={{
-              width: '356.84px',
+              width: '450px',
               height: '40.18px',
               background: '#E7EDFF',
               border: '2px solid #5080FF',
               borderRadius: '5px',
               fontFamily: 'Inter, sans-serif',
               fontWeight: 500,
-              fontSize: '16px',
+              fontSize: '20px',
               lineHeight: '140%',
               color: '#1455FE',
               cursor: isSubmitting ? 'not-allowed' : 'pointer'
