@@ -1,5 +1,0 @@
-{
-  "name": "Project Information Form",
-  "description": "A comprehensive web form for inputting detailed project information, including event type, interpreter requirements, scheduling, and other specific requests. Built with React and Tailwind CSS for a modern and responsive user experience.",
-  "requestFramePermissions": []
-}
