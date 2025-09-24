@@ -5,6 +5,10 @@ const { spawn } = require('child_process');
 const INTERPRETER_DATA_PATH = path.join(__dirname, '..', '..', 'data', 'interpreters.json');
 const PYTHON_EXEC = process.env.PYTHON_PATH || 'python3';
 const FAISS_RANKER_PATH = path.join(__dirname, '..', '..', 'python', 'faiss_ranker.py');
+const LLM_SCORER_PATH = path.join(__dirname, '..', '..', 'python', 'llm_attribute_scorer.py');
+
+const RECENCY_DECAY_TAU = Number(process.env.RECENCY_DECAY_TAU || 3);
+const SIMILARITY_BASE_WEIGHT = Number(process.env.SIMILARITY_BASE_WEIGHT || 1);
 
 const INDUSTRY_KEY_MAP = {
   'IT/기술/통신': 'pjt_it',
@@ -36,7 +40,13 @@ const PRIORITY_KEY_MAP = {
   '타깃업계평가(Target Industry Fit) : 동종업계 이전 클라이언트의 피드백': 'targetFit'
 };
 
-const PRIORITY_WEIGHTS = [0.35, 0.25, 0.18, 0.12, 0.1];
+const ATTRIBUTE_WEIGHT_RULES = {
+  expertise: { base: 1, ranks: [3, 2.5, 2, 1.5, 1.2] },
+  accuracy: { base: 1, ranks: [3, 2.5, 2, 1.5, 1.2] },
+  experience: { base: 1, ranks: [3, 2.5, 2, 1.5, 1.2] },
+  reliability: { base: 1, ranks: [3, 2.5, 2, 1.5, 1.2] },
+  targetFit: { base: 1, ranks: [3, 2.5, 2, 1.5, 1.2] }
+};
 
 const LANGUAGE_KEYWORDS = {
   '영어': ['영어', 'english', 'en', 'eng', '한-영', '영-한'],
@@ -124,6 +134,114 @@ function runFaissRanking(queryText, candidateIds = [], topK = 20) {
     subprocess.stdin.write(JSON.stringify(payload));
     subprocess.stdin.end();
   });
+}
+
+function runLlmAttributeScoring(projectPayload = {}, interpreterPayloads = []) {
+  return new Promise((resolve) => {
+    if (!interpreterPayloads || interpreterPayloads.length === 0) {
+      resolve({});
+      return;
+    }
+
+    const bedrockFlag = (process.env.ENABLE_BEDROCK || '').toLowerCase();
+    if (bedrockFlag === 'false' || bedrockFlag === '0' || bedrockFlag === 'off') {
+      resolve({});
+      return;
+    }
+
+    const subprocess = spawn(PYTHON_EXEC, [LLM_SCORER_PATH], {
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+
+    let stdout = '';
+    let stderr = '';
+
+    subprocess.stdout.on('data', (chunk) => {
+      stdout += chunk.toString();
+    });
+
+    subprocess.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+
+    subprocess.on('error', (error) => {
+      console.error('LLM attribute scoring process error:', error);
+      resolve({});
+    });
+
+    subprocess.on('close', (code) => {
+      if (code !== 0) {
+        if (stderr.trim()) {
+          console.error('LLM attribute scoring stderr:', stderr.trim());
+        }
+        resolve({});
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(stdout || '{}');
+        const scores = {};
+        (parsed.results || []).forEach((item) => {
+          if (item && item.talentId) {
+            scores[item.talentId] = item;
+          }
+        });
+        resolve(scores);
+      } catch (parseError) {
+        console.error('LLM attribute scoring parse error:', parseError);
+        if (stderr.trim()) {
+          console.error('LLM attribute scoring stderr:', stderr.trim());
+        }
+        resolve({});
+      }
+    });
+
+    const payload = {
+      project: projectPayload,
+      interpreters: interpreterPayloads
+    };
+
+    subprocess.stdin.write(JSON.stringify(payload));
+    subprocess.stdin.end();
+  });
+}
+
+function calculateAttributeWeights(priorities = []) {
+  const weights = {};
+  const normalizedPriorityKeys = Array.isArray(priorities) ? priorities.filter((value) => PRIORITY_KEY_MAP[value]) : [];
+
+  Object.entries(PRIORITY_KEY_MAP).forEach(([priorityLabel, attributeKey]) => {
+    const rule = ATTRIBUTE_WEIGHT_RULES[attributeKey] || { base: 1, ranks: [] };
+    let weight = rule.base;
+    const rankIndex = normalizedPriorityKeys.findIndex((item) => item === priorityLabel);
+    if (rankIndex >= 0 && rule.ranks && rule.ranks[rankIndex]) {
+      weight = rule.ranks[rankIndex];
+    }
+    weights[attributeKey] = weight;
+  });
+
+  return weights;
+}
+
+function buildUnifiedProfileText(interpreter = {}) {
+  const segments = [];
+  const append = (label, value) => {
+    if (typeof value === 'string' && value.trim().length > 0) {
+      segments.push(`${label}: ${value.trim()}`);
+    }
+  };
+
+  append('핵심 요약', interpreter.profileText);
+  append('전문 분야 태그', Array.isArray(interpreter.specializationTags) ? interpreter.specializationTags.join(', ') : '');
+  append('학력', interpreter.education);
+  append('자격증', interpreter.certifications);
+  append('주요 경력', interpreter.workExperience);
+  append('프로젝트 맥락', interpreter.projectContext);
+  append('기타 상세', interpreter.otherDetails);
+  append('고객 피드백', interpreter.clientFeedbackText);
+  append('커뮤니랩 피드백', interpreter.comlabFeedbackText);
+
+  return segments.join('\n\n');
 }
 
 function loadInterpreterData() {
@@ -225,10 +343,21 @@ function createInterpreterProfiles(rawData) {
 const rawInterpreters = loadInterpreterData();
 const { profiles: interpreterProfiles, stats } = createInterpreterProfiles(rawInterpreters);
 
+function resolveIndustryKey(industry) {
+  if (typeof industry !== 'string' || industry.trim().length === 0) {
+    return null;
+  }
+  return (
+    INDUSTRY_KEY_MAP[industry] ||
+    INDUSTRY_KEY_MAP[industry.replace('블록체인/가상자산', '블록체인/가상화자산')] ||
+    null
+  );
+}
+
 function extractIndustryMatches(interpreter, selectedIndustries = []) {
   const matches = [];
   selectedIndustries.forEach((industry) => {
-    const industryKey = INDUSTRY_KEY_MAP[industry] || INDUSTRY_KEY_MAP[industry.replace('블록체인/가상자산', '블록체인/가상화자산')];
+    const industryKey = resolveIndustryKey(industry);
     if (!industryKey) return;
     const rawValue = interpreter.industryTokenMap?.[industryKey];
     const numericValue = typeof rawValue === 'number' ? rawValue : parseFloat(rawValue || '0');
@@ -308,7 +437,14 @@ async function recommendInterpreters(payload = {}) {
   let candidates = interpreterProfiles;
 
   if (normalizedIndustries.length > 0) {
-    const industryFiltered = candidates.filter((interpreter) => extractIndustryMatches(interpreter, normalizedIndustries).length > 0);
+    const recognizedIndustries = normalizedIndustries.filter((industry) => resolveIndustryKey(industry));
+    const industryFiltered = candidates.filter((interpreter) => {
+      const matches = extractIndustryMatches(interpreter, normalizedIndustries);
+      if (matches.length === 0) return false;
+      if (recognizedIndustries.length === 0) return true;
+      const matchedIndustrySet = new Set(matches.map((item) => item.industry));
+      return recognizedIndustries.every((industry) => matchedIndustrySet.has(industry));
+    });
     if (industryFiltered.length > 0) {
       candidates = industryFiltered;
     }
@@ -349,20 +485,10 @@ async function recommendInterpreters(payload = {}) {
     console.error('FAISS ranking invocation failed:', error);
   }
 
-  const weights = normalizedPriorities.length > 0 ? PRIORITY_WEIGHTS.slice(0, normalizedPriorities.length) : PRIORITY_WEIGHTS.slice(0, 3);
-  const normalizedWeights = (() => {
-    const targetWeights = normalizedPriorities.length > 0 ? weights : [0.4, 0.35, 0.25];
-    const total = targetWeights.reduce((sum, value) => sum + value, 0);
-    return targetWeights.map((value) => value / total);
-  })();
+  const attributeWeights = calculateAttributeWeights(normalizedPriorities);
+  const referenceYear = new Date().getFullYear();
 
-  const effectivePriorities = normalizedPriorities.length > 0 ? normalizedPriorities : [
-    '전문성(Expertise) : 주제 지식 및 전문 용어 이해도',
-    '신뢰성(Reliability) : 협업 태도, 일정 준수 능력',
-    '타깃업계평가(Target Industry Fit) : 동종업계 이전 클라이언트의 피드백'
-  ];
-
-  const scoredCandidates = candidates.map((interpreter) => {
+  const candidateInsights = candidates.map((interpreter) => {
     const industryMatches = extractIndustryMatches(interpreter, normalizedIndustries);
     const languageMatches = countLanguageMatches(interpreter, normalizedLanguages);
     const typeMatches = countTypeMatches(interpreter, normalizedInterpretationTypes);
@@ -372,72 +498,155 @@ async function recommendInterpreters(payload = {}) {
       : normalizedIndustries.length > 0 ? 0 : 0.5;
 
     const faissScore = faissScores[interpreter.talentId];
-    const similarityScore = Number.isFinite(faissScore)
-      ? faissScore
-      : cosineSimilarity(interpreter.freq, queryFreq);
+    const fallbackSimilarity = cosineSimilarity(interpreter.freq, queryFreq);
+    const similarityUnit = Number.isFinite(faissScore)
+      ? Math.min(Math.max(faissScore, 0), 1)
+      : Math.min(Math.max(fallbackSimilarity, 0), 1);
+    const similarityScore = similarityUnit * 100;
 
-    const experienceScore = interpreter.experienceLength / stats.maxExperienceLength;
+    const experienceScoreNormalized = interpreter.experienceLength / stats.maxExperienceLength;
 
     const clientRatingScore = ratingToScore(interpreter.clientFeedbackRating);
     const comlabRatingScore = ratingToScore(interpreter.comlabFeedbackRating);
-    const ratingScore = (clientRatingScore + comlabRatingScore) / 2;
+    const ratingScoreNormalized = (clientRatingScore + comlabRatingScore) / 2;
 
-    const languageMatchScore = normalizedLanguages.length > 0 ? (languageMatches.length / normalizedLanguages.length) : 1;
-    const typeMatchScore = normalizedInterpretationTypes.length > 0 ? (typeMatches.length / normalizedInterpretationTypes.length) : 1;
+    const languageMatchScoreNormalized = normalizedLanguages.length > 0
+      ? Math.min(languageMatches.length / normalizedLanguages.length, 1)
+      : 1;
+    const typeMatchScoreNormalized = normalizedInterpretationTypes.length > 0
+      ? Math.min(typeMatches.length / normalizedInterpretationTypes.length, 1)
+      : 1;
 
-    const metrics = {
-      expertise: (industryScore + similarityScore + experienceScore) / 3,
-      accuracy: ratingScore,
-      experience: experienceScore,
-      reliability: (ratingScore + Math.min(languageMatchScore, 1)) / 2,
-      targetFit: industryScore
+    const unifiedProfileText = buildUnifiedProfileText(interpreter);
+
+    return {
+      interpreter,
+      industryMatches,
+      languageMatches,
+      typeMatches,
+      industryScore,
+      similarityUnit,
+      similarityScore,
+      experienceScoreNormalized,
+      ratingScoreNormalized,
+      languageMatchScoreNormalized,
+      typeMatchScoreNormalized,
+      unifiedProfileText
+    };
+  });
+
+  const interpreterPayloads = candidateInsights.map((item) => ({
+    talentId: item.interpreter.talentId,
+    name: item.interpreter.name,
+    languages: item.languageMatches,
+    interpretationTypes: item.typeMatches,
+    industryMatches: item.industryMatches,
+    primarySpecializations: item.interpreter.specializationTags || [],
+    clientFeedbackRating: item.interpreter.clientFeedbackRating || '',
+    comlabFeedbackRating: item.interpreter.comlabFeedbackRating || '',
+    profileSummary: item.unifiedProfileText,
+    similarityScore: Number(item.similarityScore.toFixed(4)),
+    ratingScoreApprox: Number((item.ratingScoreNormalized * 100).toFixed(2))
+  }));
+
+  const projectPayload = {
+    eventType,
+    industries: normalizedIndustries,
+    languages: normalizedLanguages,
+    interpretationTypes: normalizedInterpretationTypes,
+    priorities: normalizedPriorities,
+    attributeWeights,
+    similarityWeight: SIMILARITY_BASE_WEIGHT,
+    additionalRequests,
+    projectDescription: queryText,
+    referenceYear,
+    tau: RECENCY_DECAY_TAU
+  };
+
+  const llmScores = await runLlmAttributeScoring(projectPayload, interpreterPayloads);
+
+  const scoredCandidates = candidateInsights.map((item) => {
+    const { interpreter } = item;
+    const llmResult = llmScores[interpreter.talentId] || {};
+    const llmScoresObj = llmResult.scores || {};
+    const explanations = llmResult.explanations || {};
+    const decayFactor = Number(llmResult.decay_factor);
+
+    const fallbackAttributeScores = {
+      expertise: ((item.industryScore + item.similarityUnit) / 2) * 100,
+      experience: item.experienceScoreNormalized * 100,
+      reliability: ((item.ratingScoreNormalized + item.languageMatchScoreNormalized) / 2) * 100,
+      accuracy: item.ratingScoreNormalized * 100,
+      targetFit: item.industryScore * 100
     };
 
-    const priorityBreakdown = {};
-
-    const priorityScore = effectivePriorities.reduce((sum, priority, index) => {
-      const key = PRIORITY_KEY_MAP[priority];
-      if (!key || metrics[key] === undefined) {
-        priorityBreakdown[priority] = 0.5;
-        return sum + normalizedWeights[index] * 0.5;
+    const clampScore = (value, fallback) => {
+      const numeric = Number(value);
+      if (Number.isFinite(numeric)) {
+        return Math.min(Math.max(numeric, 0), 100);
       }
-      const value = metrics[key];
-      priorityBreakdown[priority] = value;
-      return sum + normalizedWeights[index] * value;
-    }, 0);
+      return Math.min(Math.max(fallback, 0), 100);
+    };
 
-    const finalScore = priorityScore + 0.1 * languageMatchScore + 0.05 * typeMatchScore;
+    const attributeScores = {
+      expertise: clampScore(llmScoresObj.expertise_score, fallbackAttributeScores.expertise),
+      experience: clampScore(llmScoresObj.experience_score, fallbackAttributeScores.experience),
+      reliability: clampScore(llmScoresObj.reliability_score, fallbackAttributeScores.reliability),
+      accuracy: clampScore(llmScoresObj.accuracy_score, fallbackAttributeScores.accuracy),
+      targetFit: clampScore(llmScoresObj.target_industry_fit_score, fallbackAttributeScores.targetFit)
+    };
 
-    const reasons = [];
-    if (industryMatches.length > 0) {
-      reasons.push(`산업 분야 매칭: ${industryMatches.map((match) => `${match.industry}(${(match.normalizedScore * 100).toFixed(0)}%)`).join(', ')}`);
+    const weightedAttributeSum = Object.entries(attributeScores).reduce((sum, [key, value]) => (
+      sum + (attributeWeights[key] || 1) * value
+    ), 0);
+
+    const rawScore = weightedAttributeSum + (SIMILARITY_BASE_WEIGHT * item.similarityScore);
+
+    const reasonLines = [];
+    if (item.industryMatches.length > 0) {
+      reasonLines.push(`산업 분야 매칭: ${item.industryMatches.map((match) => `${match.industry}(${(match.normalizedScore * 100).toFixed(0)}%)`).join(', ')}`);
     }
-    if (languageMatches.length > 0) {
-      reasons.push(`통역 가능 언어: ${languageMatches.join(', ')}`);
+    if (item.languageMatches.length > 0) {
+      reasonLines.push(`통역 가능 언어: ${item.languageMatches.join(', ')}`);
     }
-    if (normalizedInterpretationTypes.length > 0 && typeMatches.length > 0) {
-      reasons.push(`통역 유형 경험: ${typeMatches.join(', ')}`);
+    if (normalizedInterpretationTypes.length > 0 && item.typeMatches.length > 0) {
+      reasonLines.push(`통역 유형 경험: ${item.typeMatches.join(', ')}`);
     }
-    if (clientRatingScore > 0.6 || comlabRatingScore > 0.6) {
-      reasons.push(`고객/인터널 평가: ${interpreter.clientFeedbackRating || '-'}, ${interpreter.comlabFeedbackRating || '-'}`);
+    const llmReasonValues = Object.values(explanations).filter((text) => typeof text === 'string' && text.trim().length > 0);
+    if (llmReasonValues.length > 0) {
+      reasonLines.push(...llmReasonValues);
     }
+
+    const priorityBreakdown = {};
+    Object.entries(PRIORITY_KEY_MAP).forEach(([priorityLabel, attributeKey]) => {
+      priorityBreakdown[priorityLabel] = Number(attributeScores[attributeKey]?.toFixed(2)) || 0;
+    });
 
     return {
       talentId: interpreter.talentId,
       name: interpreter.name,
-      score: Number(finalScore.toFixed(4)),
-      priorityScore: Number(priorityScore.toFixed(4)),
-      industryScore: Number(industryScore.toFixed(4)),
-      similarityScore: Number(similarityScore.toFixed(4)),
-      experienceScore: Number(experienceScore.toFixed(4)),
-      languageMatchScore: Number(languageMatchScore.toFixed(4)),
-      typeMatchScore: Number(typeMatchScore.toFixed(4)),
-      ratingScore: Number(ratingScore.toFixed(4)),
+      rawScore: Number(rawScore.toFixed(4)),
+      score: 0,
+      attributeScores: {
+        expertise: Number(attributeScores.expertise.toFixed(2)),
+        experience: Number(attributeScores.experience.toFixed(2)),
+        reliability: Number(attributeScores.reliability.toFixed(2)),
+        accuracy: Number(attributeScores.accuracy.toFixed(2)),
+        targetFit: Number(attributeScores.targetFit.toFixed(2))
+      },
+      similarityScore: Number(item.similarityScore.toFixed(4)),
+      experienceRecencyDecay: Number.isFinite(decayFactor) ? Number(decayFactor.toFixed(4)) : 1,
+      languageMatchScore: Number(item.languageMatchScoreNormalized.toFixed(4)),
+      typeMatchScore: Number(item.typeMatchScoreNormalized.toFixed(4)),
+      industryScore: Number(item.industryScore.toFixed(4)),
+      experienceScore: Number((item.experienceScoreNormalized * 100).toFixed(2)),
+      ratingScore: Number((item.ratingScoreNormalized * 100).toFixed(2)),
       priorityBreakdown,
-      matchedIndustries: industryMatches.map((match) => match.industry),
-      matchedLanguages: languageMatches,
-      matchedInterpretationTypes: typeMatches,
-      reasons,
+      matchedIndustries: item.industryMatches.map((match) => match.industry),
+      matchedLanguages: item.languageMatches,
+      matchedInterpretationTypes: item.typeMatches,
+      reasons: reasonLines,
+      explanations,
       profile: {
         education: interpreter.education,
         workExperience: interpreter.workExperience,
@@ -451,14 +660,43 @@ async function recommendInterpreters(payload = {}) {
     };
   });
 
-  const sorted = scoredCandidates.sort((a, b) => b.score - a.score);
+  const maxRawScore = scoredCandidates.reduce((max, candidate) => Math.max(max, candidate.rawScore), 0);
+  const normalizedCandidates = scoredCandidates.map((candidate) => {
+    const normalizedScore = maxRawScore > 0 ? (candidate.rawScore / maxRawScore) * 100 : 0;
+    return {
+      ...candidate,
+      score: Number(normalizedScore.toFixed(4))
+    };
+  });
+
+  const sorted = normalizedCandidates.sort((a, b) => b.score - a.score);
+
+  console.log(
+    `통역사 추천 필터 요약: 전체 ${interpreterProfiles.length}명 → 조건 충족 ${candidates.length}명, 요청 인원 ${safeRequiredPeople || 0}명`
+  );
+
+  const topCandidatesForLog = sorted.slice(0, 5).map((candidate) => candidate.name || 'unknown');
+  if (topCandidatesForLog.length > 0) {
+    console.log(`통역사 추천 상위 후보: ${topCandidatesForLog.join(', ')}`);
+  }
+
   const finalSelectionCount = Math.max(2, safeRequiredPeople);
   const selected = sorted.slice(0, finalSelectionCount);
+  const reportCandidates = selected.slice(0, 2);
+
+  reportCandidates.forEach((candidate, index) => {
+    const attributeSummary = Object.entries(candidate.attributeScores || {})
+      .map(([key, value]) => `${key}:${Number(value).toFixed(2)}`)
+      .join(', ');
+    console.log(
+      `통역사 추천 점수 [${index + 1}위 ${candidate.name || 'unknown'}] score=${candidate.score.toFixed(2)}, raw=${candidate.rawScore.toFixed(2)}, similarity=${candidate.similarityScore.toFixed(2)}(W=${SIMILARITY_BASE_WEIGHT}), attributes={${attributeSummary}}`
+    );
+  });
 
   return {
     totalCandidates: interpreterProfiles.length,
     filteredCandidates: candidates.length,
-    recommendations: selected.slice(0, 2),
+    recommendations: reportCandidates,
     rankedCandidates: selected
   };
 }
