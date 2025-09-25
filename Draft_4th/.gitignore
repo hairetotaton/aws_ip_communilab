@@ -1,2 +1,5 @@
 page_draft.md
 recommendation_algorithm_summary.md
+
+# Python cache files
+__pycache__/\n*.pyc
