@@ -43,36 +43,19 @@ const RecommendationReportPage: React.FC<RecommendationReportPageProps> = ({
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
-      <div className="flex min-h-screen w-full flex-col">
+      <div className="flex w-full flex-col min-h-screen">
         <header className="px-6 pt-8 pb-6 bg-white shadow border-b border-slate-200 bg-gradient-to-r from-indigo-500 via-blue-500 to-cyan-500 text-white md:px-10 md:pt-10">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h1 className="text-3xl font-bold">맞춤형 통역사 추천 보고서</h1>
+              <h1 className="text-3xl font-bold">AI 통역사 추천</h1>
               <p className="text-sm text-white/90 mt-2">
-                {client.companyName || '고객사'} · {client.name} 담당자 · {projectInput?.eventType || '행사 미정'}
+                {projectInput?.eventName || projectInput?.eventType || '행사 미정'}
               </p>
-            </div>
-            <div className="flex flex-wrap gap-2 text-xs font-medium">
-              {projectInput?.industries?.length > 0 && (
-                <span className="px-3 py-1.5 rounded-full bg-white/20 border border-white/25">
-                  산업: {projectInput.industries.join(', ')}
-                </span>
-              )}
-              {projectInput?.languages?.length > 0 && (
-                <span className="px-3 py-1.5 rounded-full bg-white/20 border border-white/25">
-                  언어: {projectInput.languages.join(', ')}
-                </span>
-              )}
-              {projectInput?.interpretationTypes?.length > 0 && (
-                <span className="px-3 py-1.5 rounded-full bg-white/20 border border-white/25">
-                  통역 유형: {projectInput.interpretationTypes.join(', ')}
-                </span>
-              )}
             </div>
           </div>
         </header>
 
-        <section className="grid flex-1 grid-cols-1 gap-0 lg:grid-cols-[320px_1fr]">
+        <section className="grid flex-1 grid-cols-1 lg:grid-cols-[320px_1fr]">
           <aside className="flex flex-col gap-6 bg-slate-50 border-r border-slate-200/70 p-6 md:p-8">
             <div>
               <h2 className="text-lg font-semibold text-slate-700 mb-2">프로젝트 정보</h2>
@@ -80,21 +63,7 @@ const RecommendationReportPage: React.FC<RecommendationReportPageProps> = ({
                 <div className="flex justify-between gap-4"><dt className="font-medium">행사명</dt><dd className="text-right flex-1">{projectInput?.eventName || '-'}</dd></div>
                 <div className="flex justify-between gap-4"><dt className="font-medium">행사 날짜</dt><dd className="text-right flex-1">{projectInput?.eventDate || '-'}</dd></div>
                 <div className="flex justify-between gap-4"><dt className="font-medium">필요 인원</dt><dd className="text-right flex-1">{projectInput?.requiredPeople || '-'}명</dd></div>
-                <div className="flex justify-between gap-4"><dt className="font-medium">대기 시간</dt><dd className="text-right flex-1">{projectInput?.standbyTime || '-'}</dd></div>
               </dl>
-            </div>
-
-            <div>
-              <h2 className="text-lg font-semibold text-slate-700 mb-2">평가 우선순위</h2>
-              <ol className="list-decimal list-inside text-sm text-slate-600 space-y-1">
-                {(projectInput?.priorities || []).length > 0 ? (
-                  projectInput.priorities.map((priority: string, index: number) => (
-                    <li key={priority}>{index + 1}순위 · {priority}</li>
-                  ))
-                ) : (
-                  <li>등록된 우선순위가 없습니다.</li>
-                )}
-              </ol>
             </div>
 
             <div className="mt-auto flex flex-col gap-3">
@@ -119,7 +88,7 @@ const RecommendationReportPage: React.FC<RecommendationReportPageProps> = ({
             </div>
           </aside>
 
-          <div className="relative flex min-h-[60vh] flex-col bg-white md:min-h-[70vh]">
+          <div className="relative flex flex-col bg-white min-h-[70vh]">
             <iframe
               title="추천 보고서 미리보기"
               src={reportUrl}

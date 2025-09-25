@@ -1321,9 +1321,11 @@ class CompactLLMReportGenerator:
         .score-table th, .score-table td {{ border: 1px solid #ddd; padding: 12px; text-align: left; }}
         .score-table th {{ background-color: #f8f9fa; font-weight: bold; }}
         .score-cell {{ font-weight: bold; color: #01135D; }}
-        .flex-container {{ display: flex; justify-content: space-between; align-items: stretch; gap: 30px; margin: 30px 0; }}
-        .chart-section {{ flex: 1; max-width: 500px; display: flex; flex-direction: column; }}
+        .flex-container {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 30px; margin: 30px 0; flex-wrap: wrap; }}
+        .chart-section {{ flex: 1; max-width: 500px; display: flex; flex-direction: column; align-items: center; gap: 16px; }}
         .scores-section {{ flex: 1; max-width: 500px; }}
+        .radar-wrapper {{ position: relative; width: min(100%, 360px); height: 360px; overflow: hidden; margin: 0 auto; }}
+        .radar-wrapper canvas {{ position: absolute; inset: 0; width: 100% !important; height: 100% !important; }}
         .footer {{ text-align: center; color: #7f8c8d; font-size: 0.9em; margin-top: 40px; padding-top: 20px; border-top: 1px solid #ecf0f1; }}
     </style>
 </head>
@@ -1341,7 +1343,9 @@ class CompactLLMReportGenerator:
         <div class=\"section\">
             <div class=\"section-title\">통역사 통합 역량 비교</div>
             <div class=\"combined-chart-container\">
-                <canvas id=\"combinedRadarChart\" width=\"520\" height=\"520\"></canvas>
+                <div class=\"radar-wrapper\">
+                    <canvas id=\"combinedRadarChart\" width=\"520\" height=\"520\"></canvas>
+                </div>
             </div>
         </div>
 """)
@@ -1363,7 +1367,9 @@ class CompactLLMReportGenerator:
             <div class=\"flex-container\">
                 <div class=\"chart-section\">
                     <div class=\"chart-title\">{metadata['interpreter_name']} 전문 역량 평가</div>
-                    <canvas id=\"skillsRadarChart_{i}\" width=\"400\" height=\"400\"></canvas>
+                    <div class=\"radar-wrapper\">
+                        <canvas id=\"skillsRadarChart_{i}\" width=\"360\" height=\"360\"></canvas>
+                    </div>
                 </div>
                 <div class=\"scores-section\">
                     <div class=\"chart-title\">점수 평가</div>
@@ -1396,7 +1402,7 @@ class CompactLLMReportGenerator:
                 ]
             }},
             options: {{
-                responsive: true,
+                responsive: false,
                 maintainAspectRatio: false,
                 scales: {{
                     r: {{
@@ -1434,7 +1440,10 @@ class CompactLLMReportGenerator:
                 }}]
             }},
             options: {{
-                responsive: true, maintainAspectRatio: false, scales: {{ r: {{ beginAtZero: true, max: 100, ticks: {{ stepSize: 20 }} }} }}, plugins: {{ legend: {{ position: 'top' }} }} 
+                responsive: false,
+                maintainAspectRatio: false,
+                scales: {{ r: {{ beginAtZero: true, max: 100, ticks: {{ stepSize: 20 }} }} }},
+                plugins: {{ legend: {{ position: 'top' }} }}
             }}
         }});
 """)

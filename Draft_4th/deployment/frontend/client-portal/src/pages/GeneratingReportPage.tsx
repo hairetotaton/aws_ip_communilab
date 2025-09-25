@@ -2,7 +2,7 @@ import React from 'react';
 
 const GeneratingReportPage: React.FC<{ companyName?: string }> = ({ companyName }) => {
   return (
-    <main className="min-h-screen">
+    <main className="bg-gradient-to-br from-orange-300 via-pink-400 to-blue-400/30">
       <section className="relative flex min-h-screen flex-col items-center justify-center gap-10 overflow-hidden px-12 py-16 text-white">
         <div className="absolute inset-0 bg-gradient-to-br from-orange-300 via-pink-400 to-blue-400 blur-3xl opacity-80" />
         <div className="relative z-10 flex flex-col items-center gap-10 text-center">

@@ -213,7 +213,7 @@ def _compose_report_text(sections: Dict[str, str]) -> str:
     return "\n\n".join(sections[key] for key in ordered_keys if key in sections)
 
 
-def _invoke_claude(prompt: str, max_tokens: int = 4000) -> str:
+def _invoke_claude(prompt: str, max_tokens: int = 15000) -> str:
     body = json.dumps(
         {
             "anthropic_version": "bedrock-2023-05-31",
@@ -451,14 +451,8 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             "overall_score": to_int(raw_scores.get("overall")),
         }
 
-    def radar_values(score_dict: Dict[str, int]) -> str:
-        return ", ".join(str(score_dict[key]) for key in [
-            "technical_expertise",
-            "language_proficiency",
-            "client_satisfaction",
-            "field_response",
-            "project_fit",
-        ])
+    def radar_values(score_dict: Dict[str, int], metric_keys: List[str]) -> str:
+        return ", ".join(str(score_dict[key]) for key in metric_keys)
 
     primary = reports[0]
     secondary = reports[1] if len(reports) > 1 else None
@@ -494,11 +488,131 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
     primary_name = escape(primary.get("interpreterName", "1순위 추천 통역사"))
     secondary_name = escape(secondary.get("interpreterName", "2순위 추천 통역사")) if secondary else ""
 
-    primary_dataset = f"{{\n                        label: '{primary_name} (1순위)',\n                        data: [{radar_values(primary_scores)}],\n                        backgroundColor: 'rgba(85, 132, 255, 0.22)',\n                        borderColor: '#5584FF',\n                        borderWidth: 2,\n                        pointBackgroundColor: '#5584FF',\n                        pointBorderColor: '#fff',\n                        pointHoverBackgroundColor: '#fff',\n                        pointHoverBorderColor: '#5584FF'\n                    }}"
-
+    primary_dataset = ""
     secondary_dataset = ""
+
+    metric_definitions = [
+        {
+            "key": "technical_expertise",
+            "label": "전문성 (Expertise)",
+            "tokens": ["전문성", "expertise"],
+        },
+        {
+            "key": "language_proficiency",
+            "label": "정확성 (Accuracy)",
+            "tokens": ["정확성", "accuracy"],
+        },
+        {
+            "key": "client_satisfaction",
+            "label": "경력 (Experience)",
+            "tokens": ["경력", "experience"],
+        },
+        {
+            "key": "field_response",
+            "label": "신뢰성 (Reliability)",
+            "tokens": ["신뢰성", "reliability"],
+        },
+        {
+            "key": "project_fit",
+            "label": "타깃업계평가 (Target Industry Fit)",
+            "tokens": ["타깃", "industry", "target"],
+        },
+    ]
+    metrics_by_key = {definition["key"]: definition for definition in metric_definitions}
+
+    def resolve_metric_key(priority_text: str) -> str:
+        lowered = priority_text.lower()
+        for definition in metric_definitions:
+            if any(token.lower() in lowered for token in definition["tokens"]):
+                return definition["key"]
+        return ""
+
+    priority_items = project.get("priorities") or []
+
+    ordered_metric_keys: List[str] = []
+    for item in priority_items:
+        metric_key = resolve_metric_key(item)
+        if metric_key and metric_key not in ordered_metric_keys:
+            ordered_metric_keys.append(metric_key)
+
+    for definition in metric_definitions:
+        if definition["key"] not in ordered_metric_keys:
+            ordered_metric_keys.append(definition["key"])
+
+    metric_labels_js = "[" + ", ".join(
+        f"'{metrics_by_key[key]['label']}'" for key in ordered_metric_keys
+    ) + "]"
+
+    evaluation_categories_html = (
+        "<ul class=\"priority-list\">"
+        + "".join(
+            f"<li>{escape(item)}</li>" for item in priority_items
+        )
+        + "</ul>"
+        if priority_items
+        else (
+            "<ul class=\"priority-list\">"
+            + "".join(
+                f"<li>{definition['label']}</li>" for definition in metric_definitions
+            )
+            + "</ul>"
+        )
+    )
+
+    primary_dataset = f"{{\n                        label: '{primary_name} (1순위)',\n                        data: [{radar_values(primary_scores, ordered_metric_keys)}],\n                        backgroundColor: 'rgba(85, 132, 255, 0.22)',\n                        borderColor: '#5584FF',\n                        borderWidth: 2,\n                        pointBackgroundColor: '#5584FF',\n                        pointBorderColor: '#fff',\n                        pointHoverBackgroundColor: '#fff',\n                        pointHoverBorderColor: '#5584FF'\n                    }}"
+
     if secondary:
-        secondary_dataset = (",") + f"\n                    {{\n                        label: '{secondary_name} (2순위)',\n                        data: [{radar_values(secondary_scores)}],\n                        backgroundColor: 'rgba(244, 186, 26, 0.3)',\n                        borderColor: '#F4BA1A',\n                        borderWidth: 2,\n                        pointBackgroundColor: '#F4BA1A',\n                        pointBorderColor: '#fff',\n                        pointHoverBackgroundColor: '#fff',\n                        pointHoverBorderColor: '#F4BA1A'\n                    }}"
+        secondary_dataset = (",") + f"\n                    {{\n                        label: '{secondary_name} (2순위)',\n                        data: [{radar_values(secondary_scores, ordered_metric_keys)}],\n                        backgroundColor: 'rgba(244, 186, 26, 0.3)',\n                        borderColor: '#F4BA1A',\n                        borderWidth: 2,\n                        pointBackgroundColor: '#F4BA1A',\n                        pointBorderColor: '#fff',\n                        pointHoverBackgroundColor: '#fff',\n                        pointHoverBorderColor: '#F4BA1A'\n                    }}"
+    else:
+        secondary_dataset = ""
+
+    header_cells = ["<th>평가 항목</th>", f"<th>{primary_name}</th>"]
+    if secondary:
+        header_cells.append(f"<th>{secondary_name}</th>")
+    header_row = "<tr>" + "".join(header_cells) + "</tr>"
+
+    comparison_rows: List[str] = []
+    for metric_key in ordered_metric_keys:
+        label = metrics_by_key[metric_key]["label"]
+        row_cells = [
+            f"<td>{label}</td>",
+            f"<td class=\"score-cell\">{primary_scores[metric_key]}</td>",
+        ]
+        if secondary:
+            row_cells.append(
+                f"<td class=\"score-cell\">{secondary_scores[metric_key]}</td>"
+            )
+        comparison_rows.append("<tr>" + "".join(row_cells) + "</tr>")
+
+    comparison_rows.append(
+        "<tr><td><strong>종합 점수</strong></td>"
+        f"<td class=\"score-cell\"><strong>{primary_scores['overall_score']}</strong></td>"
+        + (
+            f"<td class=\"score-cell\"><strong>{secondary_scores['overall_score']}</strong></td>"
+            if secondary
+            else ""
+        )
+        + "</tr>"
+    )
+
+    comparison_table_html = (
+        "<table class=\"comparison-table\">" + header_row + "".join(comparison_rows) + "</table>"
+    )
+
+    def build_score_rows(score_dict: Dict[str, int]) -> str:
+        rows: List[str] = []
+        for metric_key in ordered_metric_keys:
+            label = metrics_by_key[metric_key]["label"]
+            rows.append(
+                f"<tr><td>{label}</td><td class=\"score-cell\">{score_dict[metric_key]}</td></tr>"
+            )
+        rows.append(
+            f"<tr><td><strong>종합 점수</strong></td><td class=\"score-cell\"><strong>{score_dict['overall_score']}</strong></td></tr>"
+        )
+        return "".join(rows)
+
+    primary_score_table_rows = build_score_rows(primary_scores)
+    secondary_score_table_rows = build_score_rows(secondary_scores) if secondary else ""
 
     secondary_chart_section = ""
     if secondary:
@@ -513,18 +627,15 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             <div class=\"flex-container\">
                 <div class=\"chart-section\">
                     <div class=\"chart-title\">{secondary_name} 전문 역량 평가</div>
-            <canvas id=\"secondarySkillsRadarChart\"></canvas>
+                    <div class=\"radar-wrapper\">
+                        <canvas id=\"secondarySkillsRadarChart\"></canvas>
+                    </div>
                 </div>
                 <div class=\"scores-section\">
                     <div class=\"chart-title\">점수 평가</div>
                     <table class=\"score-table\">
                         <tr><th>평가 항목</th><th>점수</th></tr>
-                        <tr><td>전문성 (Expertise)</td><td class=\"score-cell\">{secondary_scores['technical_expertise']}</td></tr>
-                        <tr><td>정확성 (Accuracy)</td><td class=\"score-cell\">{secondary_scores['language_proficiency']}</td></tr>
-                        <tr><td>경력 (Experience)</td><td class=\"score-cell\">{secondary_scores['client_satisfaction']}</td></tr>
-                        <tr><td>신뢰성 (Reliability)</td><td class=\"score-cell\">{secondary_scores['field_response']}</td></tr>
-                        <tr><td>타깃업계평가 (Target Industry Fit)</td><td class=\"score-cell\">{secondary_scores['project_fit']}</td></tr>
-                        <tr><td><strong>종합 점수</strong></td><td class=\"score-cell\"><strong>{secondary_scores['overall_score']}</strong></td></tr>
+                        {secondary_score_table_rows}
                     </table>
                 </div>
             </div>
@@ -538,10 +649,10 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
         new Chart(secondarySkillsCtx, {{
             type: 'radar',
             data: {{
-                labels: ['전문성 (Expertise)', '정확성 (Accuracy)', '경력 (Experience)', '신뢰성 (Reliability)', '타깃업계평가 (Target Industry Fit)'],
+                labels: {metric_labels_js},
                 datasets: [{{
                     label: '{secondary_name} (AI 평가)',
-                    data: [{radar_values(secondary_scores)}],
+                    data: [{radar_values(secondary_scores, ordered_metric_keys)}],
                     backgroundColor: 'rgba(244, 186, 26, 0.3)',
                     borderColor: '#F4BA1A',
                     borderWidth: 2,
@@ -552,8 +663,9 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
                 }}]
             }},
             options: {{
-                responsive: true,
+                responsive: false,
                 maintainAspectRatio: false,
+                animation: {{ duration: 0 }},
                 scales: {{
                     r: {{
                         beginAtZero: true,
@@ -632,6 +744,8 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             flex: 1 1 420px;
             min-width: 360px;
             max-width: none;
+            display: flex;
+            justify-content: center;
         }}
         .chart-title {{
             text-align: center;
@@ -708,19 +822,75 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             color: #01135D;
         }}
         .recommendation-title.secondary {{ color: #2c3e50; }}
-        .combined-chart-container {{
-            margin: 30px 0;
-            display: flex;
-            justify-content: center;
+        .combined-chart-section {{
+            margin-bottom: 40px;
         }}
-        .combined-chart-container .chart-wrapper,
-        .chart-section {{
+        .combined-chart-layout {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 24px;
+            align-items: stretch;
+        }}
+        .combined-chart-layout > * {{
+            flex: 1 1 300px;
+            min-width: 260px;
+        }}
+        .comparison-table-wrapper,
+        .priority-wrapper {{
+            background: #ffffff;
+            border: 1px solid #e0e6ef;
+            border-radius: 18px;
+            padding: 20px 24px;
+            box-shadow: 0 6px 18px rgba(1, 19, 93, 0.06);
+        }}
+        .comparison-table {{
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95em;
+            margin-top: 12px;
+        }}
+        .comparison-table th,
+        .comparison-table td {{
+            border-bottom: 1px solid #e6ebf5;
+            padding: 10px 14px;
+            text-align: center;
+        }}
+        .comparison-table th:first-child,
+        .comparison-table td:first-child {{
+            text-align: left;
+            font-weight: 600;
+        }}
+        .comparison-table tr:last-child td {{
+            border-bottom: none;
+        }}
+        .priority-list {{
+            margin: 12px 0 0;
+            padding-left: 18px;
+            color: #34495e;
+            line-height: 1.6;
+            list-style: disc;
+        }}
+        .priority-list li {{
+            margin-bottom: 6px;
+        }}
+        .empty-priority {{
+            margin-top: 12px;
+            color: #7f8c8d;
+        }}
+        .combined-chart-container .chart-section {{
             height: 360px;
         }}
-        canvas {{
+        .radar-wrapper {{
+            position: relative;
+            width: min(100%, 360px);
+            height: 360px;
+            overflow: hidden;
+        }}
+        .radar-wrapper canvas {{
+            position: absolute;
+            inset: 0;
             width: 100% !important;
             height: 100% !important;
-            min-height: 0;
         }}
         .footer {{
             text-align: center;
@@ -733,8 +903,10 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
         @media (max-width: 768px) {{
             .flex-container {{ flex-direction: column; }}
             .chart-wrapper {{ min-width: 260px; }}
-            .combined-chart-container .chart-wrapper,
-            .chart-section {{ height: 280px; }}
+            .combined-chart-container {{ flex-direction: column; }}
+        .combined-chart-layout {{ flex-direction: column; }}
+        .combined-chart-layout .radar-wrapper,
+        .chart-section {{ height: 280px; }}
         }}
     </style>
 </head>
@@ -750,10 +922,20 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             <div class=\"llm-content\">{primary_overview_html}</div>
         </div>
 
-        <div class=\"combined-chart-container\">
-            <div class=\"chart-wrapper\">
-                <div class=\"section-title\">통역사 통합 역량 비교</div>
-                <canvas id=\"combinedRadarChart\"></canvas>
+        <div class=\"section combined-chart-section\">
+            <div class=\"section-title\">통역사 통합 역량 비교</div>
+            <div class=\"combined-chart-layout\">
+                <div class=\"radar-wrapper\">
+                    <canvas id=\"combinedRadarChart\"></canvas>
+                </div>
+                <div class=\"comparison-table-wrapper\">
+                    <div class=\"section-title\">추천 통역사 종합 점수 비교</div>
+                    {comparison_table_html}
+                </div>
+                <div class=\"priority-wrapper\">
+                    <div class=\"section-title\">평가 항목</div>
+                    {evaluation_categories_html}
+                </div>
             </div>
         </div>
 
@@ -767,18 +949,15 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
             <div class=\"flex-container\">
                 <div class=\"chart-section\">
                     <div class=\"chart-title\">{primary_name} 전문 역량 평가</div>
-                    <canvas id=\"primarySkillsRadarChart\"></canvas>
+                    <div class=\"radar-wrapper\">
+                        <canvas id=\"primarySkillsRadarChart\"></canvas>
+                    </div>
                 </div>
                 <div class=\"scores-section\">
                     <div class=\"chart-title\">점수 평가</div>
                     <table class=\"score-table\">
                         <tr><th>평가 항목</th><th>점수</th></tr>
-                        <tr><td>전문성 (Expertise)</td><td class=\"score-cell\">{primary_scores['technical_expertise']}</td></tr>
-                        <tr><td>정확성 (Accuracy)</td><td class=\"score-cell\">{primary_scores['language_proficiency']}</td></tr>
-                        <tr><td>경력 (Experience)</td><td class=\"score-cell\">{primary_scores['client_satisfaction']}</td></tr>
-                        <tr><td>신뢰성 (Reliability)</td><td class=\"score-cell\">{primary_scores['field_response']}</td></tr>
-                        <tr><td>타깃업계평가 (Target Industry Fit)</td><td class=\"score-cell\">{primary_scores['project_fit']}</td></tr>
-                        <tr><td><strong>종합 점수</strong></td><td class=\"score-cell\"><strong>{primary_scores['overall_score']}</strong></td></tr>
+                        {primary_score_table_rows}
                     </table>
                 </div>
             </div>
@@ -797,10 +976,10 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
         new Chart(primarySkillsCtx, {{
             type: 'radar',
             data: {{
-                labels: ['전문성 (Expertise)', '정확성 (Accuracy)', '경력 (Experience)', '신뢰성 (Reliability)', '타깃업계평가 (Target Industry Fit)'],
+                labels: {metric_labels_js},
                 datasets: [{{
                     label: '{primary_name} (AI 평가)',
-                    data: [{radar_values(primary_scores)}],
+                    data: [{radar_values(primary_scores, ordered_metric_keys)}],
                     backgroundColor: 'rgba(102, 126, 234, 0.2)',
                     borderColor: 'rgba(102, 126, 234, 1)',
                     borderWidth: 2,
@@ -811,8 +990,9 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
                 }}]
             }},
             options: {{
-                responsive: true,
+                responsive: false,
                 maintainAspectRatio: false,
+                animation: {{ duration: 0 }},
                 scales: {{
                     r: {{
                         beginAtZero: true,
@@ -830,14 +1010,15 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
         new Chart(combinedRadarCtx, {{
             type: 'radar',
             data: {{
-                labels: ['전문성 (Expertise)', '정확성 (Accuracy)', '경력 (Experience)', '신뢰성 (Reliability)', '타깃업계평가 (Target Industry Fit)'],
+                labels: {metric_labels_js},
                 datasets: [
                     {primary_dataset}{secondary_dataset}
                 ]
             }},
             options: {{
-                responsive: true,
+                responsive: false,
                 maintainAspectRatio: false,
+                animation: {{ duration: 0 }},
                 scales: {{
                     r: {{
                         beginAtZero: true,
