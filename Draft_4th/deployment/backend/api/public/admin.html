@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport"content="width=device-width, initial-scale=1.0">
     <title>CommuniLab 관리자 대시보드</title>
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; }
@@ -42,58 +42,58 @@
 </head>
 <body>
     <div class="container">
-        <h1>🏢 CommuniLab 관리자 대시보드</h1>
+        <h1> CommuniLab 관리자 대시보드</h1>
         
         <!-- 탭 네비게이션 -->
         <div class="tab-nav">
-            <button class="tab-btn active" onclick="showTab('clients')">의뢰인 관리</button>
-            <button class="tab-btn" onclick="showTab('projects')">프로젝트 요청</button>
+            <button class="tab-btn active"onclick="showTab('clients')">의뢰인 관리</button>
+            <button class="tab-btn"onclick="showTab('projects')">프로젝트 요청</button>
         </div>
 
         <!-- 의뢰인 관리 탭 -->
-        <div id="clients" class="tab-content active">
+        <div id="clients"class="tab-content active">
             <!-- 통계 카드 -->
-            <div class="stats" id="clientStatsContainer">
+            <div class="stats"id="clientStatsContainer">
                 <div class="stat-card">
-                    <div class="stat-number" id="totalClients">-</div>
+                    <div class="stat-number"id="totalClients">-</div>
                     <div class="stat-label">전체 의뢰인</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-number" id="pendingClients">-</div>
+                    <div class="stat-number"id="pendingClients">-</div>
                     <div class="stat-label">대기 중</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-number" id="activeClients">-</div>
+                    <div class="stat-number"id="activeClients">-</div>
                     <div class="stat-label">활성 사용자</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-number" id="newThisWeek">-</div>
+                    <div class="stat-number"id="newThisWeek">-</div>
                     <div class="stat-label">이번 주 신규</div>
                 </div>
             </div>
 
             <!-- 검색 및 필터 -->
             <div class="controls">
-                <input type="text" id="clientSearchInput" placeholder="이름, 이메일, 회사명으로 검색...">
+                <input type="text"id="clientSearchInput"placeholder="이름, 이메일, 회사명으로 검색...">
                 <select id="clientStatusFilter">
                     <option value="">모든 상태</option>
                     <option value="pending">대기 중</option>
                     <option value="active">활성</option>
                     <option value="inactive">비활성</option>
                 </select>
-                <button onclick="loadClients()">🔍 검색</button>
-                <button onclick="exportClients()">📊 엑셀 다운로드</button>
-                <button onclick="loadClients()">🔄 새로고침</button>
+                <button onclick="loadClients()"> 검색</button>
+                <button onclick="exportClients()"> 엑셀 다운로드</button>
+                <button onclick="loadClients()"> 새로고침</button>
             </div>
 
             <!-- 에러 메시지 -->
-            <div id="clientErrorMessage" class="error" style="display: none;"></div>
+            <div id="clientErrorMessage"class="error"style="display: none;"></div>
 
             <!-- 로딩 메시지 -->
-            <div id="clientLoading" class="loading" style="display: none;">의뢰인 정보를 불러오는 중...</div>
+            <div id="clientLoading"class="loading"style="display: none;">의뢰인 정보를 불러오는 중...</div>
 
             <!-- 의뢰인 테이블 -->
-            <table id="clientTable" style="display: none;">
+            <table id="clientTable"style="display: none;">
                 <thead>
                     <tr>
                         <th>이름</th>
@@ -110,30 +110,30 @@
         </div>
 
         <!-- 프로젝트 요청 탭 -->
-        <div id="projects" class="tab-content">
+        <div id="projects"class="tab-content">
             <!-- 통계 카드 -->
-            <div class="stats" id="projectStatsContainer">
+            <div class="stats"id="projectStatsContainer">
                 <div class="stat-card">
-                    <div class="stat-number" id="totalRequests">-</div>
+                    <div class="stat-number"id="totalRequests">-</div>
                     <div class="stat-label">전체 요청</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-number" id="pendingRequests">-</div>
+                    <div class="stat-number"id="pendingRequests">-</div>
                     <div class="stat-label">검토 대기</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-number" id="approvedRequests">-</div>
+                    <div class="stat-number"id="approvedRequests">-</div>
                     <div class="stat-label">승인됨</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-number" id="requestsThisWeek">-</div>
+                    <div class="stat-number"id="requestsThisWeek">-</div>
                     <div class="stat-label">이번 주 요청</div>
                 </div>
             </div>
 
             <!-- 검색 및 필터 -->
             <div class="controls">
-                <input type="text" id="projectSearchInput" placeholder="의뢰인명, 회사명, 행사종류로 검색...">
+                <input type="text"id="projectSearchInput"placeholder="의뢰인명, 회사명, 행사종류로 검색...">
                 <select id="projectStatusFilter">
                     <option value="">모든 상태</option>
                     <option value="pending">대기 중</option>
@@ -142,18 +142,18 @@
                     <option value="rejected">반려</option>
                     <option value="completed">완료</option>
                 </select>
-                <button onclick="loadProjects()">🔍 검색</button>
-                <button onclick="loadProjects()">🔄 새로고침</button>
+                <button onclick="loadProjects()"> 검색</button>
+                <button onclick="loadProjects()"> 새로고침</button>
             </div>
 
             <!-- 에러 메시지 -->
-            <div id="projectErrorMessage" class="error" style="display: none;"></div>
+            <div id="projectErrorMessage"class="error"style="display: none;"></div>
 
             <!-- 로딩 메시지 -->
-            <div id="projectLoading" class="loading" style="display: none;">프로젝트 요청을 불러오는 중...</div>
+            <div id="projectLoading"class="loading"style="display: none;">프로젝트 요청을 불러오는 중...</div>
 
             <!-- 프로젝트 요청 테이블 -->
-            <table id="projectTable" style="display: none;">
+            <table id="projectTable"style="display: none;">
                 <thead>
                     <tr>
                         <th>의뢰인</th>
@@ -239,7 +239,7 @@
                     throw new Error(data.message || '데이터 로드 실패');
                 }
             } catch (error) {
-                errorMsg.textContent = '의뢰인 정보 로드 중 오류가 발생했습니다: ' + error.message;
+                errorMsg.textContent = '의뢰인 정보 로드 중 오류가 발생했습니다: '+ error.message;
                 errorMsg.style.display = 'block';
             } finally {
                 loading.style.display = 'none';
@@ -308,7 +308,7 @@
                     throw new Error(data.message || '데이터 로드 실패');
                 }
             } catch (error) {
-                errorMsg.textContent = '프로젝트 요청 로드 중 오류가 발생했습니다: ' + error.message;
+                errorMsg.textContent = '프로젝트 요청 로드 중 오류가 발생했습니다: '+ error.message;
                 errorMsg.style.display = 'block';
             } finally {
                 loading.style.display = 'none';
@@ -324,7 +324,7 @@
                 
                 // 언어와 산업분야 문자열 생성
                 const languages = Array.isArray(project.languages) ? project.languages.join(', ') : '-';
-                const industries = Array.isArray(project.industries) ? project.industries.slice(0, 2).join(', ') + (project.industries.length > 2 ? '...' : '') : '-';
+                const industries = Array.isArray(project.industries) ? project.industries.slice(0, 2).join(', ') + (project.industries.length > 2 ? '...': '') : '-';
                 const interpretationTypes = Array.isArray(project.interpretation_types) ? project.interpretation_types.join(', ') : '-';
                 
                 row.innerHTML = `
@@ -335,15 +335,15 @@
                     <td>
                         <strong>${project.event_type}</strong><br>
                         <small class="detail-row">
-                            📅 ${project.event_date ? new Date(project.event_date).toLocaleDateString('ko-KR') : '미정'}<br>
-                            👥 ${project.required_people}명 / 🌐 ${languages}
+                             ${project.event_date ? new Date(project.event_date).toLocaleDateString('ko-KR') : '미정'}<br>
+                             ${project.required_people}명 /  ${languages}
                         </small>
                     </td>
                     <td>
                         <small class="detail-row">
-                            🎯 ${interpretationTypes}<br>
-                            🏢 ${industries}<br>
-                            📊 ${project.experience_level || '-'} / ${project.daily_work_hours || '-'}
+                             ${interpretationTypes}<br>
+                             ${industries}<br>
+                             ${project.experience_level || '-'} / ${project.daily_work_hours || '-'}
                         </small>
                     </td>
                     <td><span class="status-${project.status}">${getProjectStatusText(project.status)}</span></td>
@@ -351,10 +351,10 @@
                     <td>
                         <select onchange="updateProjectStatus('${project.id}', this.value)">
                             <option value="">상태 변경</option>
-                            <option value="pending" ${project.status === 'pending' ? 'selected' : ''}>대기</option>
-                            <option value="in_review" ${project.status === 'in_review' ? 'selected' : ''}>검토중</option>
-                            <option value="approved" ${project.status === 'approved' ? 'selected' : ''}>승인</option>
-                            <option value="rejected" ${project.status === 'rejected' ? 'selected' : ''}>반려</option>
+                            <option value="pending"${project.status === 'pending'? 'selected': ''}>대기</option>
+                            <option value="in_review"${project.status === 'in_review'? 'selected': ''}>검토중</option>
+                            <option value="approved"${project.status === 'approved'? 'selected': ''}>승인</option>
+                            <option value="rejected"${project.status === 'rejected'? 'selected': ''}>반려</option>
                         </select>
                     </td>
                 `;
@@ -369,7 +369,7 @@
             try {
                 const response = await fetch(`/api/projects/${projectId}/status`, {
                     method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json'},
                     body: JSON.stringify({ status: newStatus })
                 });
                 
@@ -378,10 +378,10 @@
                     alert('프로젝트 상태가 업데이트되었습니다.');
                     loadProjects(); // 테이블 새로고침
                 } else {
-                    alert('상태 업데이트 실패: ' + data.message);
+                    alert('상태 업데이트 실패: '+ data.message);
                 }
             } catch (error) {
-                alert('상태 업데이트 중 오류가 발생했습니다: ' + error.message);
+                alert('상태 업데이트 중 오류가 발생했습니다: '+ error.message);
             }
         }
 
@@ -390,8 +390,7 @@
             const statusMap = {
                 'pending': '대기 중',
                 'active': '활성',
-                'inactive': '비활성'
-            };
+                'inactive': '비활성'};
             return statusMap[status] || status;
         }
 
@@ -401,8 +400,7 @@
                 'in_review': '검토 중',
                 'approved': '승인',
                 'rejected': '반려',
-                'completed': '완료'
-            };
+                'completed': '완료'};
             return statusMap[status] || status;
         }
 
@@ -416,7 +414,7 @@
                     downloadCSV(csv, 'clients.csv');
                 }
             } catch (error) {
-                alert('엑셀 다운로드 중 오류가 발생했습니다: ' + error.message);
+                alert('엑셀 다운로드 중 오류가 발생했습니다: '+ error.message);
             }
         }
 
@@ -438,7 +436,7 @@
         }
 
         function downloadCSV(csv, filename) {
-            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const blob = new Blob(['\uFEFF'+ csv], { type: 'text/csv;charset=utf-8;'});
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
             link.download = filename;

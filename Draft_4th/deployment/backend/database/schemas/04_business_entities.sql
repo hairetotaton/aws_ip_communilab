@@ -42,7 +42,7 @@ CREATE TABLE interpretation_requests (
     urgency_level INTEGER CHECK (urgency_level BETWEEN 1 AND 5) DEFAULT 3,
     
     -- 상태 관리
-    status VARCHAR(20) DEFAULT 'draft' CHECK (status IN 
+    status VARCHAR(20) DEFAULT 'draft'CHECK (status IN 
         ('draft', 'submitted', 'matching', 'matched', 'confirmed', 'in_progress', 'completed', 'cancelled')),
     
     -- AI 매칭 관련
@@ -79,11 +79,11 @@ CREATE TABLE projects (
     agreed_rate DECIMAL(10,2),
     currency VARCHAR(3) DEFAULT 'KRW',
     total_amount DECIMAL(10,2),
-    payment_status VARCHAR(20) DEFAULT 'pending' CHECK (payment_status IN 
+    payment_status VARCHAR(20) DEFAULT 'pending'CHECK (payment_status IN 
         ('pending', 'partial', 'completed', 'refunded')),
     
     -- 상태 관리
-    status VARCHAR(20) DEFAULT 'confirmed' CHECK (status IN 
+    status VARCHAR(20) DEFAULT 'confirmed'CHECK (status IN 
         ('confirmed', 'preparation', 'in_progress', 'paused', 'completed', 'cancelled')),
     
     -- 결과 정보
@@ -120,7 +120,7 @@ CREATE TABLE matches (
     match_reasoning TEXT,
     
     -- 상태
-    status VARCHAR(20) DEFAULT 'suggested' CHECK (status IN 
+    status VARCHAR(20) DEFAULT 'suggested'CHECK (status IN 
         ('suggested', 'viewed', 'contacted', 'accepted', 'rejected')),
     
     -- 응답 정보

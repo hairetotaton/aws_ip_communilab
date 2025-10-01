@@ -1,7 +1,7 @@
 const { Pool } = require('pg');
 require('dotenv').config();
 
-console.log('🔗 PostgreSQL 연결 테스트 시작...');
+console.log('PostgreSQL 연결 테스트 시작...');
 console.log(`호스트: ${process.env.DB_HOST}`);
 console.log(`포트: ${process.env.DB_PORT}`);
 console.log(`데이터베이스: ${process.env.DB_NAME}`);
@@ -22,13 +22,13 @@ const pool = new Pool({
 async function testConnection() {
   let client;
   try {
-    console.log('📡 연결 시도 중...');
+    console.log('연결 시도 중...');
     client = await pool.connect();
     console.log('✅ PostgreSQL 연결 성공!');
     
     // 버전 확인
     const versionResult = await client.query('SELECT version()');
-    console.log('📋 PostgreSQL 버전:', versionResult.rows[0].version);
+    console.log('PostgreSQL 버전:', versionResult.rows[0].version);
     
     // 현재 데이터베이스 목록 확인
     const dbResult = await client.query(`
@@ -36,7 +36,7 @@ async function testConnection() {
       WHERE datistemplate = false 
       ORDER BY datname
     `);
-    console.log('📊 기존 데이터베이스 목록:');
+    console.log('기존 데이터베이스 목록:');
     dbResult.rows.forEach(row => {
       console.log(`  - ${row.datname}`);
     });
@@ -45,7 +45,7 @@ async function testConnection() {
     const communilabExists = dbResult.rows.some(row => row.datname === 'communilab');
     
     if (!communilabExists) {
-      console.log('🏗️ communilab 데이터베이스 생성 중...');
+      console.log('️ communilab 데이터베이스 생성 중...');
       await client.query('CREATE DATABASE communilab');
       console.log('✅ communilab 데이터베이스 생성 완료!');
     } else {
@@ -65,7 +65,7 @@ async function testConnection() {
     });
     
     const communilabClient = await communilabPool.connect();
-    console.log('📋 communilab 데이터베이스에 연결됨');
+    console.log('communilab 데이터베이스에 연결됨');
     
     // 스키마 생성
     await communilabClient.query('CREATE SCHEMA IF NOT EXISTS communilab');
@@ -83,8 +83,7 @@ async function testConnection() {
         phone VARCHAR(20) NOT NULL,
         company_name VARCHAR(200),
         job_title VARCHAR(100),
-        status VARCHAR(20) DEFAULT 'pending' 
-          CHECK (status IN ('pending', 'verified', 'active', 'inactive')),
+        status VARCHAR(20) DEFAULT 'pending'CHECK (status IN ('pending', 'verified', 'active', 'inactive')),
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
@@ -95,7 +94,7 @@ async function testConnection() {
     communilabClient.release();
     await communilabPool.end();
     
-    console.log('🎉 모든 설정이 완료되었습니다!');
+    console.log('모든 설정이 완료되었습니다!');
     
   } catch (error) {
     console.error('❌ 연결 실패:', error.message);

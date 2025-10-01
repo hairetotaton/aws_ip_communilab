@@ -20,8 +20,7 @@ router.post('/', async (req, res) => {
     if (!name || !email || !phone) {
       return res.status(400).json({
         success: false,
-        message: '필수 항목을 모두 입력해주세요.'
-      });
+        message: '필수 항목을 모두 입력해주세요.'});
     }
 
     // Mock data response when database is not available
@@ -74,8 +73,7 @@ router.post('/', async (req, res) => {
       if (dbError.code === '23505') {
         return res.status(409).json({
           success: false,
-          message: '이미 등록된 이메일입니다. 다른 이메일을 사용하거나 관리자에게 문의해 주세요.'
-        });
+          message: '이미 등록된 이메일입니다. 다른 이메일을 사용하거나 관리자에게 문의해 주세요.'});
       }
 
       if (['ECONNREFUSED', 'ENOTFOUND'].includes(dbError.code) ||
@@ -83,14 +81,13 @@ router.post('/', async (req, res) => {
           dbError.message?.includes('ECONNREFUSED')) {
         return res.status(503).json({
           success: false,
-          message: '데이터베이스와 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
-        });
+          message: '데이터베이스와 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'});
       }
 
       res.status(500).json({
         success: false,
         message: '등록 중 오류가 발생했습니다.',
-        error: process.env.NODE_ENV === 'development' ? dbError.message : undefined
+        error: process.env.NODE_ENV === 'development'? dbError.message : undefined
       });
     }
   } catch (error) {
@@ -125,8 +122,7 @@ router.get('/', authMiddleware, async (req, res) => {
     console.error('Clients fetch error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch clients'
-    });
+      message: 'Failed to fetch clients'});
   }
 });
 
@@ -147,8 +143,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
     if (result.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'Client not found'
-      });
+        message: 'Client not found'});
     }
 
     res.json({
@@ -159,8 +154,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
     console.error('Client fetch error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch client'
-    });
+      message: 'Failed to fetch client'});
   }
 });
 

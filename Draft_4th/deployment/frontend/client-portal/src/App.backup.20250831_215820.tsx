@@ -21,7 +21,7 @@ interface ClientData {
 
 // Beautiful UI Component - Original Client Portal
 const BeautifulClientPortal: React.FC = () => {
-  const [currentStep, setCurrentStep] = useState<'signup' | 'project'>('signup');
+  const [currentStep, setCurrentStep] = useState<'signup'| 'project'>('signup');
   const [clientData, setClientData] = useState<ClientData | null>(null);
 
   const handleSignUpSuccess = (data: ClientData) => {
@@ -51,7 +51,7 @@ const BeautifulClientPortal: React.FC = () => {
         setCurrentStep('signup');
         setClientData(null);
       } else {
-        alert('프로젝트 등록 중 오류가 발생했습니다: ' + result.message);
+        alert('프로젝트 등록 중 오류가 발생했습니다: '+ result.message);
       }
     } catch (error) {
       console.error('Project submission error:', error);
@@ -60,7 +60,7 @@ const BeautifulClientPortal: React.FC = () => {
   };
 
   // Render project form if in project step
-  if (currentStep === 'project' && clientData) {
+  if (currentStep === 'project'&& clientData) {
     return <ProjectInfoForm clientId={clientData.id} onSubmit={handleProjectSubmit} />;
   }
 
@@ -81,16 +81,15 @@ const App: React.FC = () => {
       <Router>
         <Routes>
           {/* Beautiful UI Client Registration Portal - Default Route */}
-          <Route path="/" element={<BeautifulClientPortal />} />
-          <Route path="/client" element={<BeautifulClientPortal />} />
-          <Route path="/client/*" element={<BeautifulClientPortal />} />
+          <Route path="/"element={<BeautifulClientPortal />} />
+          <Route path="/client"element={<BeautifulClientPortal />} />
+          <Route path="/client/*"element={<BeautifulClientPortal />} />
           
           {/* Admin Routes */}
-          <Route path="/admin/login" element={<LoginPage />} />
+          <Route path="/admin/login"element={<LoginPage />} />
           
           <Route
-            path="/admin/dashboard"
-            element={
+            path="/admin/dashboard"element={
               <ProtectedRoute requireAdmin={true}>
                 <AdminDashboard />
               </ProtectedRoute>
@@ -98,21 +97,20 @@ const App: React.FC = () => {
           />
           
           {/* Admin redirect */}
-          <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="/admin"element={<Navigate to="/admin/dashboard"replace />} />
           
           {/* 404 Page */}
-          <Route path="*" element={
+          <Route path="*"element={
             <div style={{ 
               display: 'flex', 
               flexDirection: 'column',
               alignItems: 'center', 
               justifyContent: 'center', 
               minHeight: '100vh',
-              background: '#f5f6fa'
-            }}>
-              <h1 style={{ fontSize: '72px', margin: '0', color: '#e74c3c' }}>404</h1>
-              <h2 style={{ color: '#2c3e50', margin: '10px 0' }}>페이지를 찾을 수 없습니다</h2>
-              <p style={{ color: '#7f8c8d', margin: '20px 0' }}>요청하신 페이지가 존재하지 않습니다.</p>
+              background: '#f5f6fa'}}>
+              <h1 style={{ fontSize: '72px', margin: '0', color: '#e74c3c'}}>404</h1>
+              <h2 style={{ color: '#2c3e50', margin: '10px 0'}}>페이지를 찾을 수 없습니다</h2>
+              <p style={{ color: '#7f8c8d', margin: '20px 0'}}>요청하신 페이지가 존재하지 않습니다.</p>
               <button 
                 onClick={() => window.history.back()}
                 style={{
@@ -121,8 +119,7 @@ const App: React.FC = () => {
                   color: 'white',
                   border: 'none',
                   borderRadius: '4px',
-                  cursor: 'pointer'
-                }}
+                  cursor: 'pointer'}}
               >
                 돌아가기
               </button>

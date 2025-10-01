@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport"content="width=device-width, initial-scale=1.0">
     <title>CommuniLab 관리자 대시보드</title>
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; }
@@ -27,45 +27,45 @@
 </head>
 <body>
     <div class="container">
-        <h1>🏢 CommuniLab 관리자 대시보드</h1>
+        <h1> CommuniLab 관리자 대시보드</h1>
         
         <!-- 탭 네비게이션 -->
         <div class="tab-nav">
-            <button class="tab-btn active" onclick="showTab('clients')">의뢰인 관리</button>
-            <button class="tab-btn" onclick="showTab('projects')">프로젝트 요청</button>
+            <button class="tab-btn active"onclick="showTab('clients')">의뢰인 관리</button>
+            <button class="tab-btn"onclick="showTab('projects')">프로젝트 요청</button>
         </div>
         
         <!-- 통계 카드 -->
-        <div class="stats" id="statsContainer">
+        <div class="stats"id="statsContainer">
             <div class="stat-card">
-                <div class="stat-number" id="totalClients">-</div>
+                <div class="stat-number"id="totalClients">-</div>
                 <div class="stat-label">전체 의뢰인</div>
             </div>
             <div class="stat-card">
-                <div class="stat-number" id="pendingClients">-</div>
+                <div class="stat-number"id="pendingClients">-</div>
                 <div class="stat-label">대기 중</div>
             </div>
             <div class="stat-card">
-                <div class="stat-number" id="activeClients">-</div>
+                <div class="stat-number"id="activeClients">-</div>
                 <div class="stat-label">활성 사용자</div>
             </div>
             <div class="stat-card">
-                <div class="stat-number" id="newThisWeek">-</div>
+                <div class="stat-number"id="newThisWeek">-</div>
                 <div class="stat-label">이번 주 신규</div>
             </div>
         </div>
 
         <!-- 검색 및 필터 컨트롤 -->
         <div class="controls">
-            <input type="text" id="searchInput" placeholder="이름, 이메일, 회사명으로 검색...">
+            <input type="text"id="searchInput"placeholder="이름, 이메일, 회사명으로 검색...">
             <select id="statusFilter">
                 <option value="">모든 상태</option>
                 <option value="pending">대기 중</option>
                 <option value="active">활성</option>
                 <option value="inactive">비활성</option>
             </select>
-            <button onclick="loadClients()">🔍 검색</button>
-            <button onclick="refreshData()">🔄 새로고침</button>
+            <button onclick="loadClients()"> 검색</button>
+            <button onclick="refreshData()"> 새로고침</button>
         </div>
 
         <div id="errorContainer"></div>
@@ -84,11 +84,11 @@
                 </tr>
             </thead>
             <tbody id="clientsTable">
-                <tr><td colspan="7" class="loading">데이터를 불러오는 중...</td></tr>
+                <tr><td colspan="7"class="loading">데이터를 불러오는 중...</td></tr>
             </tbody>
         </table>
 
-        <div id="pagination" style="text-align: center; margin-top: 20px;"></div>
+        <div id="pagination"style="text-align: center; margin-top: 20px;"></div>
     </div>
 
     <script>
@@ -112,7 +112,7 @@
                     document.getElementById('newThisWeek').textContent = result.data.newThisWeek;
                 }
             } catch (error) {
-                showError('통계 데이터를 불러올 수 없습니다: ' + error.message);
+                showError('통계 데이터를 불러올 수 없습니다: '+ error.message);
             }
         }
 
@@ -133,10 +133,10 @@
                     displayClients(result.data);
                     displayPagination(result.pagination);
                 } else {
-                    showError('데이터 로드 실패: ' + result.message);
+                    showError('데이터 로드 실패: '+ result.message);
                 }
             } catch (error) {
-                showError('의뢰인 목록을 불러올 수 없습니다: ' + error.message);
+                showError('의뢰인 목록을 불러올 수 없습니다: '+ error.message);
             }
         }
 
@@ -145,7 +145,7 @@
             const tbody = document.getElementById('clientsTable');
             
             if (clients.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="loading">등록된 의뢰인이 없습니다.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7"class="loading">등록된 의뢰인이 없습니다.</td></tr>';
                 return;
             }
 
@@ -174,8 +174,8 @@
 
             let html = '';
             for (let i = 1; i <= totalPages; i++) {
-                const active = i === page ? 'style="background:#3498db;color:white;"' : '';
-                html += `<button ${active} onclick="loadClients(${i})" style="margin:0 2px;padding:8px 12px;">${i}</button>`;
+                const active = i === page ? 'style="background:#3498db;color:white;"': '';
+                html += `<button ${active} onclick="loadClients(${i})"style="margin:0 2px;padding:8px 12px;">${i}</button>`;
             }
             container.innerHTML = html;
         }
@@ -186,8 +186,7 @@
                 'pending': '대기 중',
                 'active': '활성',
                 'inactive': '비활성',
-                'verified': '인증됨'
-            };
+                'verified': '인증됨'};
             return statusMap[status] || status;
         }
 

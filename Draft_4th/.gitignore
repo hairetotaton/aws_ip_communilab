@@ -2,4 +2,29 @@ page_draft.md
 recommendation_algorithm_summary.md
 
 # Python cache files
-__pycache__/\n*.pyc
+__pycache__/
+*.pyc
+
+# Environment variables
+.env*
+!/.env.example
+
+# Log files
+logs/
+*.log
+
+# Large bundle files
+*.zip
+*.tar.gz
+
+# Node dependencies
+node_modules/
+
+# FAISS index files
+faiss_ollama_index/
+
+# macOS specific files
+.DS_Store
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/

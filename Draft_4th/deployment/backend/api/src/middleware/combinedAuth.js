@@ -15,10 +15,10 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-this-in-pro
 const combinedAuthMiddleware = async (req, res, next) => {
   try {
     // Debug logging for Cloud9 environment
-    console.log('🔍 [Auth Debug] Request URL:', req.originalUrl);
-    console.log('🔍 [Auth Debug] Request Headers:', {
+    console.log('[Auth Debug] Request URL:', req.originalUrl);
+    console.log('[Auth Debug] Request Headers:', {
       origin: req.headers.origin,
-      authorization: req.headers.authorization ? 'Bearer [TOKEN]' : 'none',
+      authorization: req.headers.authorization ? 'Bearer [TOKEN]': 'none',
       'user-agent': req.headers['user-agent']
     });
     
@@ -29,8 +29,7 @@ const combinedAuthMiddleware = async (req, res, next) => {
       console.log('❌ [Auth Debug] No authorization header provided');
       return res.status(401).json({
         success: false,
-        message: 'No authorization header provided'
-      });
+        message: 'No authorization header provided'});
     }
 
     // Check if header format is correct (Bearer <token>)
@@ -38,12 +37,11 @@ const combinedAuthMiddleware = async (req, res, next) => {
       console.log('❌ [Auth Debug] Invalid header format:', authHeader.substring(0, 20));
       return res.status(401).json({
         success: false,
-        message: 'Invalid authorization header format'
-      });
+        message: 'Invalid authorization header format'});
     }
 
     const token = authHeader.substring(7);
-    console.log('🔍 [Auth Debug] Token received, length:', token.length);
+    console.log('[Auth Debug] Token received, length:', token.length);
 
     // First, try to verify as Cognito token
     let cognitoSuccess = false;
@@ -69,8 +67,7 @@ const combinedAuthMiddleware = async (req, res, next) => {
           console.log('❌ [Auth Debug] User is not admin:', req.user.username, 'Groups:', req.user.groups);
           return res.status(403).json({
             success: false,
-            message: 'Insufficient permissions - Admin role required'
-          });
+            message: 'Insufficient permissions - Admin role required'});
         }
         
         console.log('✅ [Auth Debug] Cognito authentication successful!');
@@ -83,7 +80,7 @@ const combinedAuthMiddleware = async (req, res, next) => {
     } catch (cognitoError) {
       // Cognito verification failed, try legacy JWT
       console.log('⚠️ [Auth Debug] Cognito verification failed:', cognitoError.message);
-      console.log('🔄 [Auth Debug] Trying legacy JWT authentication...');
+      console.log('[Auth Debug] Trying legacy JWT authentication...');
       
       try {
         // Verify legacy JWT token
@@ -93,8 +90,7 @@ const combinedAuthMiddleware = async (req, res, next) => {
         if (decoded.role !== 'admin') {
           return res.status(403).json({
             success: false,
-            message: 'Insufficient permissions'
-          });
+            message: 'Insufficient permissions'});
         }
         
         // Add user info to request object
@@ -102,8 +98,7 @@ const combinedAuthMiddleware = async (req, res, next) => {
           username: decoded.username,
           role: decoded.role,
           timestamp: decoded.timestamp,
-          isAdmin: decoded.role === 'admin'
-        };
+          isAdmin: decoded.role === 'admin'};
         req.authType = 'legacy';
         
         console.log('✅ Legacy JWT authentication successful for user:', req.user.username);
@@ -114,28 +109,24 @@ const combinedAuthMiddleware = async (req, res, next) => {
         if (jwtError.name === 'TokenExpiredError') {
           return res.status(401).json({
             success: false,
-            message: 'Token has expired'
-          });
+            message: 'Token has expired'});
         } else if (jwtError.name === 'JsonWebTokenError') {
           return res.status(401).json({
             success: false,
-            message: 'Invalid token'
-          });
+            message: 'Invalid token'});
         }
         
         console.error('Both auth methods failed:', { cognito: cognitoError.message, jwt: jwtError.message });
         return res.status(401).json({
           success: false,
-          message: 'Authentication failed'
-        });
+          message: 'Authentication failed'});
       }
     }
   } catch (error) {
     console.error('Combined auth middleware error:', error);
     return res.status(500).json({
       success: false,
-      message: 'Internal server error during authentication'
-    });
+      message: 'Internal server error during authentication'});
   }
 };
 

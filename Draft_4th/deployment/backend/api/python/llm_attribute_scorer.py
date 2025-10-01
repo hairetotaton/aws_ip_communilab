@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""LLM-based attribute scoring for interpreter recommendations."""
-
-from __future__ import annotations
+"""LLM-based attribute scoring for interpreter recommendations."""from __future__ import annotations
 
 import json
 import os
@@ -60,8 +58,7 @@ JSON만 출력하세요. 형식 예시는 다음과 같습니다.
     "reliability": "...",
     "accuracy": "...",
     "target_industry_fit": "...",
-    "overall": "..."
-  }
+    "overall": "..."}
 }
 
 - explanations 항목은 각 점수의 근거를 1~2문장으로 요약합니다.
@@ -71,10 +68,7 @@ JSON만 출력하세요. 형식 예시는 다음과 같습니다.
  - industry_coverage.details에는 각 산업별 project_count가 포함됩니다. 산업 적합성과 경력 점수를 산정할 때 평균 프로젝트 수와 coverageRatio를 참고하세요.
  - work_experience_years는 실제 연차입니다. 경력 점수에서 반드시 고려하세요.
  - profile_summary에는 work, certification, 기타 요약이 분리되어 있으니 관련 근거를 활용하세요.
-"""
-
-
-def _invoke_llm(prompt: str) -> str:
+"""def _invoke_llm(prompt: str) -> str:
     body = json.dumps(
         {
             "anthropic_version": "bedrock-2023-05-31",
@@ -99,8 +93,7 @@ def _invoke_llm(prompt: str) -> str:
     payload = json.loads(response.get("body").read())
     content = payload.get("content") or []
     if not content:
-        return ""
-    return content[0].get("text", "").strip()
+        return ""return content[0].get("text", "").strip()
 
 
 def _build_prompt(project: Dict[str, Any], interpreter: Dict[str, Any]) -> str:
@@ -139,10 +132,7 @@ def _build_prompt(project: Dict[str, Any], interpreter: Dict[str, Any]) -> str:
         }
     }
 
-    return f"{INSTRUCTION_PREFIX}\n\n[입력 데이터]\n{json.dumps(payload, ensure_ascii=False, indent=2)}"
-
-
-def _extract_json(text: str) -> Dict[str, Any]:
+    return f"{INSTRUCTION_PREFIX}\n\n[입력 데이터]\n{json.dumps(payload, ensure_ascii=False, indent=2)}"def _extract_json(text: str) -> Dict[str, Any]:
     if not text:
         return {}
     text = text.strip()

@@ -14,10 +14,8 @@ This guide will walk you through setting up AWS Cognito User Pool for the Commun
 
 1. Log in to [AWS Console](https://console.aws.amazon.com)
 2. Make sure you're in **us-east-1 (N. Virginia)** region
-3. Search for "Cognito" in the services search bar
-4. Click on "Amazon Cognito"
-
-### 1.2 Create User Pool
+3. Search for "Cognito"in the services search bar
+4. Click on "Amazon Cognito"### 1.2 Create User Pool
 
 1. Click **"Create user pool"**
 2. Configure sign-in experience:
@@ -36,7 +34,7 @@ This guide will walk you through setting up AWS Cognito User Pool for the Commun
      - ✅ Require uppercase letters
      - ✅ Require lowercase letters
    - **Multi-factor authentication**:
-     - Choose "Optional MFA" (recommended for admin users)
+     - Choose "Optional MFA"(recommended for admin users)
      - MFA methods: ✅ Authenticator apps
    - **Account recovery**:
      - ✅ Enable self-service account recovery
@@ -121,7 +119,7 @@ aws cognito-idp admin-create-user \
   --user-pool-id us-east-1_XXXXXXXXX \
   --username admin \
   --user-attributes Name=email,Value=admin@example.com Name=email_verified,Value=true \
-  --temporary-password "TempPassword123!" \
+  --temporary-password "TempPassword123!"\
   --message-action SUPPRESS \
   --region us-east-1
 
@@ -166,17 +164,16 @@ function App() {
     <CognitoAuthProvider>
       <Router>
         <Routes>
-          <Route path="/admin/login" element={<CognitoLoginPage />} />
+          <Route path="/admin/login"element={<CognitoLoginPage />} />
           <Route 
-            path="/admin/dashboard" 
-            element={
+            path="/admin/dashboard"element={
               <CognitoProtectedRoute>
                 <AdminDashboard />
               </CognitoProtectedRoute>
             } 
           />
-          <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-          <Route path="/" element={<Navigate to="/admin/login" replace />} />
+          <Route path="/admin"element={<Navigate to="/admin/dashboard"replace />} />
+          <Route path="/"element={<Navigate to="/admin/login"replace />} />
         </Routes>
       </Router>
     </CognitoAuthProvider>
@@ -205,8 +202,8 @@ npm run dev
 
 ### 5.3 Verify Admin Access
 
-- Only users in the "Admins" group can access the dashboard
-- Non-admin users will see an "Access Denied" message
+- Only users in the "Admins"group can access the dashboard
+- Non-admin users will see an "Access Denied"message
 
 ## Step 6: Production Considerations
 
@@ -245,7 +242,7 @@ npm run dev
    - Ensure no extra spaces in environment variables
 
 3. **"User is not in admin group"**
-   - Verify user is added to "Admins" group in Cognito console
+   - Verify user is added to "Admins"group in Cognito console
    - Check group name matches exactly (case-sensitive)
 
 4. **"Password does not meet requirements"**

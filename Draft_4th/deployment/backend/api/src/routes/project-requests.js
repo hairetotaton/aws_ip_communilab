@@ -61,8 +61,7 @@ router.post('/', async (req, res) => {
         return res.status(404).json({
           success: false,
           error: '클라이언트 없음',
-          message: '존재하지 않는 클라이언트입니다.'
-        });
+          message: '존재하지 않는 클라이언트입니다.'});
       }
 
       // 프로젝트 요청 생성
@@ -157,8 +156,7 @@ router.post('/', async (req, res) => {
     res.status(500).json({
       success: false,
       error: '서버 오류',
-      message: '프로젝트 요청 등록 중 오류가 발생했습니다.'
-    });
+      message: '프로젝트 요청 등록 중 오류가 발생했습니다.'});
   }
 });
 
@@ -206,7 +204,7 @@ router.get('/', async (req, res) => {
       paramIndex++;
     }
 
-    const whereClause = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+    const whereClause = whereClauses.length > 0 ? `WHERE ${whereClauses.join('AND ')}` : '';
 
     // 총 개수 조회
     const client = await pool.connect();
@@ -250,8 +248,7 @@ router.get('/', async (req, res) => {
     res.status(500).json({
       success: false,
       error: '서버 오류',
-      message: '프로젝트 요청 목록 조회 중 오류가 발생했습니다.'
-    });
+      message: '프로젝트 요청 목록 조회 중 오류가 발생했습니다.'});
   }
 });
 
@@ -265,8 +262,7 @@ router.get('/:id', async (req, res) => {
       return res.status(400).json({
         success: false,
         error: '잘못된 ID 형식',
-        message: '올바른 UUID 형식이 아닙니다.'
-      });
+        message: '올바른 UUID 형식이 아닙니다.'});
     }
 
     const result = await pool.query(`
@@ -278,8 +274,7 @@ router.get('/:id', async (req, res) => {
       return res.status(404).json({
         success: false,
         error: '프로젝트 요청 없음',
-        message: '존재하지 않는 프로젝트 요청입니다.'
-      });
+        message: '존재하지 않는 프로젝트 요청입니다.'});
     }
 
     res.json({
@@ -292,8 +287,7 @@ router.get('/:id', async (req, res) => {
     res.status(500).json({
       success: false,
       error: '서버 오류',
-      message: '프로젝트 요청 조회 중 오류가 발생했습니다.'
-    });
+      message: '프로젝트 요청 조회 중 오류가 발생했습니다.'});
   }
 });
 
@@ -308,8 +302,7 @@ router.patch('/:id/status', async (req, res) => {
       return res.status(400).json({
         success: false,
         error: '잘못된 상태값',
-        message: '올바른 상태값이 아닙니다.'
-      });
+        message: '올바른 상태값이 아닙니다.'});
     }
 
     // UUID 형식 검증
@@ -317,8 +310,7 @@ router.patch('/:id/status', async (req, res) => {
       return res.status(400).json({
         success: false,
         error: '잘못된 ID 형식',
-        message: '올바른 UUID 형식이 아닙니다.'
-      });
+        message: '올바른 UUID 형식이 아닙니다.'});
     }
 
     const result = await pool.query(`
@@ -333,8 +325,7 @@ router.patch('/:id/status', async (req, res) => {
       return res.status(404).json({
         success: false,
         error: '프로젝트 요청 없음',
-        message: '존재하지 않는 프로젝트 요청입니다.'
-      });
+        message: '존재하지 않는 프로젝트 요청입니다.'});
     }
 
     res.json({
@@ -348,8 +339,7 @@ router.patch('/:id/status', async (req, res) => {
     res.status(500).json({
       success: false,
       error: '서버 오류',
-      message: '프로젝트 요청 상태 업데이트 중 오류가 발생했습니다.'
-    });
+      message: '프로젝트 요청 상태 업데이트 중 오류가 발생했습니다.'});
   }
 });
 
@@ -385,8 +375,7 @@ router.get('/stats/summary', async (req, res) => {
     res.status(500).json({
       success: false,
       error: '서버 오류',
-      message: '프로젝트 요청 통계 조회 중 오류가 발생했습니다.'
-    });
+      message: '프로젝트 요청 통계 조회 중 오류가 발생했습니다.'});
   }
 });
 

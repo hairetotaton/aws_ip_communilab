@@ -5,10 +5,7 @@
 -- 데이터베이스 생성 (필요시)
 -- CREATE DATABASE communilab 
 --   WITH OWNER = postgres
---   ENCODING = 'UTF8'
---   LC_COLLATE = 'ko_KR.UTF-8'
---   LC_CTYPE = 'ko_KR.UTF-8'
---   TEMPLATE = template0;
+--   ENCODING = 'UTF8'--   LC_COLLATE = 'ko_KR.UTF-8'--   LC_CTYPE = 'ko_KR.UTF-8'--   TEMPLATE = template0;
 
 -- 필수 확장 프로그램 설치
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";

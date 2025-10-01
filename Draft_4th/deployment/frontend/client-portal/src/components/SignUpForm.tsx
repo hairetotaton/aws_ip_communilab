@@ -35,11 +35,10 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
     email: '',
     phone: '',
     companyName: '',
-    jobTitle: ''
-  });
+    jobTitle: ''});
   
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [submitStatus, setSubmitStatus] = useState<'idle'| 'success'| 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
 
   const handleInputChange = (field: keyof FormData, value: string) => {
@@ -74,8 +73,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
           email: '',
           phone: '',
           companyName: '',
-          jobTitle: ''
-        });
+          jobTitle: ''});
         
         console.log('onSuccess prop:', onSuccess); // Debug log
         console.log('result.data:', result.data); // Debug log
@@ -103,15 +101,13 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
 
   return (
     <div 
-      className="flex flex-col justify-center items-center bg-white min-h-[574px] md:min-h-screen"
-      style={{
+      className="flex flex-col justify-center items-center bg-white min-h-[574px] md:min-h-screen"style={{
         padding: '60px 40px',
-        borderRight: '1px solid #E1E2FF'
-      }}
+        borderRight: '1px solid #E1E2FF'}}
     >
-      <div style={{ width: '450px' }}>
+      <div style={{ width: '450px'}}>
         {/* Header */}
-        <div style={{ marginBottom: '40px' }}>
+        <div style={{ marginBottom: '40px'}}>
           <h2 
             style={{
               fontFamily: 'Alexandria, sans-serif',
@@ -119,8 +115,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
               fontSize: '29.85px',
               lineHeight: '100%',
               color: '#404040',
-              marginBottom: '15px'
-            }}
+              marginBottom: '15px'}}
           >
             의뢰인 정보 입력
           </h2>
@@ -131,8 +126,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
               fontSize: '18px',
               lineHeight: '16px',
               letterSpacing: '0.4px',
-              color: '#404040'
-            }}
+              color: '#404040'}}
           >
             최적화된 AI 추천 서비스를 받으려면 정보를 입력해 주세요.
           </p>
@@ -140,10 +134,10 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
 
         <form onSubmit={handleSubmit}>
           {/* Form Container */}
-          <div style={{ height: 'auto', marginBottom: '40px' }}>
+          <div style={{ height: 'auto', marginBottom: '40px'}}>
             
             {/* 성함 Section */}
-            <div style={{ height: '58.36px', marginBottom: '40px' }}>
+            <div style={{ height: '58.36px', marginBottom: '40px'}}>
               <label 
                 style={{
                   display: 'block',
@@ -153,17 +147,12 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   lineHeight: '140%',
                   color: '#000000',
                   marginBottom: '8px',
-                  height: '15.71px'
-                }}
+                  height: '15.71px'}}
               >
                 성함
               </label>
               <input
-                id="name"
-                name="name"
-                type="text"
-                placeholder="성함"
-                value={formData.name}
+                id="name"name="name"type="text"placeholder="성함"value={formData.name}
                 onChange={(e) => handleInputChange('name', e.target.value)}
                 required
                 style={{
@@ -178,14 +167,12 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   fontSize: '20px',
                   lineHeight: '24px',
                   letterSpacing: '0.25px',
-                  color: '#000000'
-                }}
-                className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"
-              />
+                  color: '#000000'}}
+                className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"/>
             </div>
             
             {/* 회사정보 Section */}
-            <div style={{ height: '99.11px', marginBottom: '40px' }}>
+            <div style={{ height: '99.11px', marginBottom: '40px'}}>
               <label 
                 style={{
                   display: 'block',
@@ -195,18 +182,13 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   lineHeight: '140%',
                   color: '#000000',
                   marginBottom: '8px',
-                  height: '15.71px'
-                }}
+                  height: '15.71px'}}
               >
                 회사정보
               </label>
-              <div style={{ height: '76.53px' }}>
+              <div style={{ height: '76.53px'}}>
                 <input
-                  id="company-name"
-                  name="company-name"
-                  type="text"
-                  placeholder="회사명"
-                  value={formData.companyName}
+                  id="company-name"name="company-name"type="text"placeholder="회사명"value={formData.companyName}
                   onChange={(e) => handleInputChange('companyName', e.target.value)}
                   style={{
                     width: '450px',
@@ -221,16 +203,10 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   lineHeight: '24px',
                     letterSpacing: '0.25px',
                     color: '#000000',
-                    marginBottom: '5.73px'
-                  }}
-                  className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"
-                />
+                    marginBottom: '5.73px'}}
+                  className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"/>
                 <input
-                  id="job-title"
-                  name="job-title"
-                  type="text"
-                  placeholder="직함"
-                  value={formData.jobTitle}
+                  id="job-title"name="job-title"type="text"placeholder="직함"value={formData.jobTitle}
                   onChange={(e) => handleInputChange('jobTitle', e.target.value)}
                   style={{
                     width: '450px',
@@ -244,15 +220,13 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   fontSize: '20px',
                   lineHeight: '24px',
                     letterSpacing: '0.25px',
-                    color: '#000000'
-                  }}
-                  className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"
-                />
+                    color: '#000000'}}
+                  className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"/>
               </div>
             </div>
             
             {/* 연락처 Section */}
-            <div style={{ height: '98.54px' }}>
+            <div style={{ height: '98.54px'}}>
               <label 
                 style={{
                   display: 'block',
@@ -262,18 +236,13 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   lineHeight: '140%',
                   color: '#000000',
                   marginBottom: '8px',
-                  height: '15.71px'
-                }}
+                  height: '15.71px'}}
               >
                 연락처
               </label>
-              <div style={{ height: '76.53px' }}>
+              <div style={{ height: '76.53px'}}>
                 <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="이메일 주소"
-                  value={formData.email}
+                  id="email"name="email"type="email"placeholder="이메일 주소"value={formData.email}
                   onChange={(e) => handleInputChange('email', e.target.value)}
                   required
                   style={{
@@ -289,16 +258,10 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                   lineHeight: '24px',
                     letterSpacing: '0.25px',
                     color: '#000000',
-                    marginBottom: '5.73px'
-                  }}
-                  className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"
-                />
+                    marginBottom: '5.73px'}}
+                  className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"/>
                 <input
-                  id="phone"
-                  name="phone"
-                  type="tel"
-                  placeholder="휴대폰 번호(숫자만 입력)"
-                  value={formData.phone}
+                  id="phone"name="phone"type="tel"placeholder="휴대폰 번호(숫자만 입력)"value={formData.phone}
                   onChange={(e) => handleInputChange('phone', e.target.value)}
                   required
                   style={{
@@ -313,16 +276,14 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                     fontSize: '20px',
                     lineHeight: '24px',
                     letterSpacing: '0.25px',
-                    color: '#000000'
-                  }}
-                  className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"
-                />
+                    color: '#000000'}}
+                  className="placeholder:text-[#8C8C8C] focus:outline-none focus:ring-2 focus:ring-[#5080FF] focus:border-[#5080FF]"/>
               </div>
             </div>
           </div>
 
           {/* Status Messages */}
-          {submitStatus === 'error' && (
+          {submitStatus === 'error'&& (
             <div 
               style={{
                 padding: '12px',
@@ -332,14 +293,13 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                 border: '1px solid #FF5555',
                 color: '#CC0000',
                 fontSize: '20px',
-                fontFamily: 'Roboto, sans-serif'
-              }}
+                fontFamily: 'Roboto, sans-serif'}}
             >
               {errorMessage}
             </div>
           )}
           
-          {submitStatus === 'success' && (
+          {submitStatus === 'success'&& (
             <div 
               style={{
                 padding: '12px',
@@ -349,8 +309,7 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
                 border: '1px solid #55CC55',
                 color: '#008800',
                 fontSize: '20px',
-                fontFamily: 'Roboto, sans-serif'
-              }}
+                fontFamily: 'Roboto, sans-serif'}}
             >
               ✅ 의뢰인 정보가 성공적으로 등록되었습니다!
             </div>
@@ -358,10 +317,8 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
 
           {/* Submit Button */}
           <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex justify-center items-center gap-2 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-md"
-            style={{
+            type="submit"disabled={isSubmitting}
+            className="flex justify-center items-center gap-2 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-md"style={{
               width: '450px',
               height: '40.18px',
               background: '#E7EDFF',
@@ -372,25 +329,14 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ onSuccess }) => {
               fontSize: '20px',
               lineHeight: '140%',
               color: '#1455FE',
-              cursor: isSubmitting ? 'not-allowed' : 'pointer'
-            }}
+              cursor: isSubmitting ? 'not-allowed': 'pointer'}}
           >
-            {isSubmitting ? '처리 중...' : '계속'}
+            {isSubmitting ? '처리 중...': '계속'}
             {!isSubmitting && (
               <svg 
-                width="18" 
-                height="18" 
-                viewBox="0 0 18 18" 
-                fill="none" 
-                xmlns="http://www.w3.org/2000/svg"
-              >
+                width="18"height="18"viewBox="0 0 18 18"fill="none"xmlns="http://www.w3.org/2000/svg">
                 <path 
-                  d="M6.75 13.5L11.25 9L6.75 4.5" 
-                  stroke="#1455FE" 
-                  strokeWidth="2" 
-                  strokeLinecap="round" 
-                  strokeLinejoin="round"
-                />
+                  d="M6.75 13.5L11.25 9L6.75 4.5"stroke="#1455FE"strokeWidth="2"strokeLinecap="round"strokeLinejoin="round"/>
               </svg>
             )}
           </button>

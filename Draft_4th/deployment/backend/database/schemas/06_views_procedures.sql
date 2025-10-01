@@ -17,15 +17,14 @@ SELECT
     loc.name_ko as location,
     c.created_at,
     COUNT(ir.id) as total_requests,
-    COUNT(CASE WHEN ir.status = 'completed' THEN 1 END) as completed_requests,
+    COUNT(CASE WHEN ir.status = 'completed'THEN 1 END) as completed_requests,
     AVG(e.overall_rating) as average_rating_given
 FROM clients c
 LEFT JOIN languages l ON c.preferred_language_id = l.id
 LEFT JOIN locations loc ON c.location_id = loc.id
 LEFT JOIN interpretation_requests ir ON c.id = ir.client_id
 LEFT JOIN projects p ON ir.id = p.request_id
-LEFT JOIN evaluations e ON p.id = e.project_id AND e.evaluator_type = 'client'
-GROUP BY c.id, c.name, c.email, c.company_name, c.job_title, c.status, l.name_ko, loc.name_ko, c.created_at;
+LEFT JOIN evaluations e ON p.id = e.project_id AND e.evaluator_type = 'client'GROUP BY c.id, c.name, c.email, c.company_name, c.job_title, c.status, l.name_ko, loc.name_ko, c.created_at;
 
 -- 통역사 요약 뷰
 CREATE VIEW v_interpreter_summary AS
@@ -130,8 +129,7 @@ CROSS JOIN interpreters i
 LEFT JOIN interpreter_languages il_source ON i.id = il_source.interpreter_id AND ir.source_language_id = il_source.language_id
 LEFT JOIN interpreter_languages il_target ON i.id = il_target.interpreter_id AND ir.target_language_id = il_target.language_id
 WHERE ir.status IN ('submitted', 'matching')
-  AND i.status = 'active'
-  AND i.is_available = true
+  AND i.status = 'active'AND i.is_available = true
   AND il_source.language_id IS NOT NULL 
   AND il_target.language_id IS NOT NULL;
 
@@ -180,8 +178,7 @@ BEGIN
     FROM projects p
     JOIN evaluations e ON p.id = e.project_id
     WHERE p.interpreter_id = p_interpreter_id
-      AND e.evaluator_type = 'client'
-      AND e.overall_rating IS NOT NULL;
+      AND e.evaluator_type = 'client'AND e.overall_rating IS NOT NULL;
     
     -- 성공률 계산 (완료된 프로젝트 중 평점 4 이상)
     SELECT COUNT(*)
@@ -189,9 +186,7 @@ BEGIN
     FROM projects p
     JOIN evaluations e ON p.id = e.project_id
     WHERE p.interpreter_id = p_interpreter_id
-      AND p.status = 'completed'
-      AND e.evaluator_type = 'client'
-      AND e.overall_rating >= 4;
+      AND p.status = 'completed'AND e.evaluator_type = 'client'AND e.overall_rating >= 4;
     
     success_percentage := CASE 
         WHEN project_count > 0 THEN (success_count::DECIMAL / project_count) * 100
@@ -213,7 +208,7 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION trigger_update_interpreter_rating()
 RETURNS TRIGGER AS $$
 BEGIN
-    IF NEW.evaluator_type = 'client' AND NEW.overall_rating IS NOT NULL THEN
+    IF NEW.evaluator_type = 'client'AND NEW.overall_rating IS NOT NULL THEN
         -- 프로젝트에서 통역사 ID 찾기
         DECLARE
             v_interpreter_id UUID;

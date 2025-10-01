@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Build per-industry client summaries and append them to interpreters.csv."""
-
-from __future__ import annotations
+"""Build per-industry client summaries and append them to interpreters.csv."""from __future__ import annotations
 
 import json
 import re
@@ -13,16 +11,7 @@ import pandas as pd
 
 
 ROOT = Path(__file__).resolve().parents[3]
-CHUNKS_PATH = ROOT / "backend" / "api" / "data" / "interpreter_chunks.csv"
-INTERPRETERS_PATH = ROOT / "backend" / "api" / "data" / "interpreters.csv"
-
-
-CLIENT_KEY = "client:"
-CONTENT_KEY = "pjt_content:"
-PERIOD_KEY = "pjt_period:"
-
-
-def _split_entries(text: str) -> Iterable[str]:
+CHUNKS_PATH = ROOT / "backend"/ "api"/ "data"/ "interpreter_chunks.csv"INTERPRETERS_PATH = ROOT / "backend"/ "api"/ "data"/ "interpreters.csv"CLIENT_KEY = "client:"CONTENT_KEY = "pjt_content:"PERIOD_KEY = "pjt_period:"def _split_entries(text: str) -> Iterable[str]:
     for entry in text.split("|"):
         cleaned = entry.strip()
         if cleaned:
@@ -33,8 +22,7 @@ def _extract_client_segment(entry: str) -> str:
     lower = entry.lower()
     client_index = lower.find(CLIENT_KEY)
     if client_index < 0:
-        return ""
-    start = client_index + len(CLIENT_KEY)
+        return ""start = client_index + len(CLIENT_KEY)
     content_index = lower.find(CONTENT_KEY, start)
     period_index = lower.find(PERIOD_KEY, start)
 
@@ -72,7 +60,7 @@ def _period_key(period: Optional[str]) -> Tuple[int, int]:
     period = period.strip()
     if not period:
         return (0, 0)
-    if "현재" in period:
+    if "현재"in period:
         return (9999, 99)
     match = re.search(r"(\d{4})(?:[.\-/](\d{1,2}))?", period)
     if not match:

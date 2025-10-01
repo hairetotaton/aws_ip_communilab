@@ -29,8 +29,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
 
   const eventTypes = [
     '국제회의', '수출입 상담회', '기자 간담회', '온라인 세미나(웨비나)',
-    '비즈니스 미팅', '수행 통역', '팸투어', '리에종'
-  ];
+    '비즈니스 미팅', '수행 통역', '팸투어', '리에종'];
 
   const interpretationTypesList = ['순차통역', '동시통역', '위스퍼링'];
 
@@ -48,12 +47,10 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
     '반도체/디스플레이/전자', '블록체인/가상자산/핀테크', '의료/제약/보건/바이오',
     '식품/농업/F&B', '소비재/유통/리테일/마케팅', '건설/건축/인프라',
     '국방/안보/방위산업/무기', '자동차/모빌리티/항공우주', '외교/정치/국제관계/북한',
-    '배터리/전기화학/소재', '문화/엔터/미디어/스포츠'
-  ];
+    '배터리/전기화학/소재', '문화/엔터/미디어/스포츠'];
 
   const standbyTimes = [
-    '30분 전(기본)', '1시간 전', '1시간 30분 전', '2시간 전', '2시간 이상(협의)'
-  ];
+    '30분 전(기본)', '1시간 전', '1시간 30분 전', '2시간 전', '2시간 이상(협의)'];
 
   const priorities = [
     '전문성(Expertise) : 주제 지식 및 전문 용어 이해도',
@@ -147,12 +144,12 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
               {/* Row 1 */}
               <div className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="event-type" className="text-base font-semibold text-slate-700">
+                  <Label htmlFor="event-type"className="text-base font-semibold text-slate-700">
                     행사 종류 *
                   </Label>
                   <Select value={selectedEventType} onValueChange={setSelectedEventType}>
                     <SelectTrigger className="h-12 text-base">
-                      <SelectValue placeholder="행사 종류를 선택해주세요" />
+                      <SelectValue placeholder="행사 종류를 선택해주세요"/>
                     </SelectTrigger>
                     <SelectContent>
                       {eventTypes.map((type) => (
@@ -165,18 +162,15 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="event-date" className="text-base font-semibold text-slate-700">
+                  <Label htmlFor="event-date"className="text-base font-semibold text-slate-700">
                     행사 날짜 *
                   </Label>
                   <div className="relative">
                     <Input
-                      id="event-date"
-                      type="date"
-                      value={eventDate}
+                      id="event-date"type="date"value={eventDate}
                       onChange={(e) => setEventDate(e.target.value)}
-                      className="h-12 text-base pr-12"
-                    />
-                    <CalendarIcon className="absolute right-3 top-3 h-6 w-6 text-slate-400" />
+                      className="h-12 text-base pr-12"/>
+                    <CalendarIcon className="absolute right-3 top-3 h-6 w-6 text-slate-400"/>
                   </div>
                 </div>
               </div>
@@ -199,19 +193,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
 
               {/* Row 2 */}
               <div className="space-y-2">
-                <Label htmlFor="required-people" className="text-base font-semibold text-slate-700">
+                <Label htmlFor="required-people"className="text-base font-semibold text-slate-700">
                   필요 인원 *
                 </Label>
                 <div className="relative">
                   <Input
-                    id="required-people"
-                    type="number"
-                    placeholder="필요한 통역사 수"
-                    value={requiredPeople}
+                    id="required-people"type="number"placeholder="필요한 통역사 수"value={requiredPeople}
                     onChange={(e) => setRequiredPeople(e.target.value)}
-                    className="h-12 text-base pr-12"
-                    min="1"
-                  />
+                    className="h-12 text-base pr-12"min="1"/>
                   <span className="absolute right-3 top-3 text-slate-500 font-medium">명</span>
                 </div>
               </div>
@@ -259,7 +248,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                 </Label>
                 <Select value={selectedStandbyTime} onValueChange={setSelectedStandbyTime}>
                   <SelectTrigger className="h-12 text-base">
-                    <SelectValue placeholder="대기 시간을 선택해주세요" />
+                    <SelectValue placeholder="대기 시간을 선택해주세요"/>
                   </SelectTrigger>
                   <SelectContent>
                     {standbyTimes.map((time) => (
@@ -302,15 +291,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                 </Label>
                 <Select onValueChange={handlePrioritySelect}>
                   <SelectTrigger className="h-12 text-base">
-                    <SelectValue placeholder="순위에 따라 순서대로 선택해 주세요" />
+                    <SelectValue placeholder="순위에 따라 순서대로 선택해 주세요"/>
                   </SelectTrigger>
                   <SelectContent>
                     {priorities.map((priority) => (
                       <SelectItem
                         key={priority}
                         value={priority}
-                        className="text-sm py-3"
-                        disabled={selectedPriorities.includes(priority)}
+                        className="text-sm py-3"disabled={selectedPriorities.includes(priority)}
                       >
                         {priority}
                       </SelectItem>
@@ -327,13 +315,9 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                         </span>
                         <span className="flex-1 text-sm text-slate-700">{priority}</span>
                         <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removePriority(priority)}
-                          className="h-8 w-8 p-0 text-slate-400 hover:text-slate-600"
-                        >
-                          <X className="h-4 w-4" />
+                          type="button"variant="ghost"size="sm"onClick={() => removePriority(priority)}
+                          className="h-8 w-8 p-0 text-slate-400 hover:text-slate-600">
+                          <X className="h-4 w-4"/>
                         </Button>
                       </div>
                     ))}
@@ -348,15 +332,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                 </Label>
                 <Select onValueChange={handleIndustrySelect}>
                   <SelectTrigger className="h-12 text-base">
-                    <SelectValue placeholder="산업분야를 선택해주세요" />
+                    <SelectValue placeholder="산업분야를 선택해주세요"/>
                   </SelectTrigger>
                   <SelectContent className="max-h-60">
                     {industries.map((industry) => (
                       <SelectItem
                         key={industry}
                         value={industry}
-                        className="text-sm py-3"
-                        disabled={selectedIndustries.includes(industry) || selectedIndustries.length >= 3}
+                        className="text-sm py-3"disabled={selectedIndustries.includes(industry) || selectedIndustries.length >= 3}
                       >
                         {industry}
                       </SelectItem>
@@ -370,13 +353,9 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                       <div key={industry} className="flex items-center gap-2 px-3 py-2 bg-primary/10 text-primary rounded-lg border border-primary/20">
                         <span className="text-sm font-medium">{industry}</span>
                         <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeIndustry(industry)}
-                          className="h-5 w-5 p-0 text-primary hover:text-primary/80"
-                        >
-                          <X className="h-3 w-3" />
+                          type="button"variant="ghost"size="sm"onClick={() => removeIndustry(industry)}
+                          className="h-5 w-5 p-0 text-primary hover:text-primary/80">
+                          <X className="h-3 w-3"/>
                         </Button>
                       </div>
                     ))}
@@ -385,24 +364,19 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="additional-requests" className="text-base font-semibold text-slate-700">
+                <Label htmlFor="additional-requests"className="text-base font-semibold text-slate-700">
                   기타 요청사항
                 </Label>
                 <Textarea
-                  id="additional-requests"
-                  placeholder="다른 요청 사항이 있는 경우 자유롭게 입력해 주세요."
-                  value={additionalRequests}
+                  id="additional-requests"placeholder="다른 요청 사항이 있는 경우 자유롭게 입력해 주세요."value={additionalRequests}
                   onChange={(e) => setAdditionalRequests(e.target.value)}
-                  className="min-h-[120px] text-base resize-none"
-                />
+                  className="min-h-[120px] text-base resize-none"/>
               </div>
             </div>
 
             <div className="pt-6 border-t border-slate-200">
               <Button
-                type="submit"
-                className="w-full h-14 text-lg font-semibold bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 shadow-lg"
-              >
+                type="submit"className="w-full h-14 text-lg font-semibold bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 shadow-lg">
                 입력완료
               </Button>
             </div>

@@ -1,7 +1,4 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-
-export default defineConfig({
+import { defineConfig } from 'vite'import react from '@vitejs/plugin-react'export default defineConfig({
   plugins: [react()],
   build: {
     outDir: 'dist',
@@ -10,8 +7,7 @@ export default defineConfig({
     rollupOptions: {
       // Ensure CSS and other static assets are properly handled
       input: {
-        main: 'index.html'
-      }
+        main: 'index.html'}
     }
   },
   server: {
@@ -30,5 +26,4 @@ export default defineConfig({
     host: '0.0.0.0',
   },
   // Ensure static assets are properly served
-  publicDir: 'public'
-})
+  publicDir: 'public'})

@@ -11,8 +11,7 @@ const SCHEMA_FILES = [
   '05_constraints_validation.sql',
   '06_views_procedures.sql',
   '07_projects_schema.sql',
-  '08_project_requests_schema.sql'
-];
+  '08_project_requests_schema.sql'];
 
 function readSchemaFile(fileName) {
   const schemaDir = path.join(__dirname, '..', '..', '..', 'database', 'schemas');
@@ -38,7 +37,7 @@ const pool = new Pool({
   database: process.env.DB_NAME,
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
-  ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
+  ssl: process.env.DB_SSL === 'true'? { rejectUnauthorized: false } : false,
   
   // Connection pool settings
   min: parseInt(process.env.DB_POOL_MIN) || 2,
@@ -59,8 +58,8 @@ async function testConnection() {
     
     // 연결 정보 확인
     const result = await client.query('SELECT version(), current_database(), current_user, now()');
-    console.log('📊 데이터베이스 정보:');
-    console.log(`   버전: ${result.rows[0].version.split(' ')[0]} ${result.rows[0].version.split(' ')[1]}`);
+    console.log('데이터베이스 정보:');
+    console.log(`   버전: ${result.rows[0].version.split('')[0]} ${result.rows[0].version.split('')[1]}`);
     console.log(`   데이터베이스: ${result.rows[0].current_database}`);
     console.log(`   사용자: ${result.rows[0].current_user}`);
     console.log(`   시간: ${result.rows[0].now}`);
@@ -79,7 +78,7 @@ async function query(text, params) {
   try {
     const result = await pool.query(text, params);
     const duration = Date.now() - start;
-    console.log(`🔍 쿼리 실행: ${duration}ms`);
+    console.log(` 쿼리 실행: ${duration}ms`);
     return result;
   } catch (error) {
     console.error('❌ 쿼리 실행 오류:', error.message);
@@ -175,7 +174,7 @@ async function initializeSchema() {
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
-  console.log('🔄 데이터베이스 연결 종료 중...');
+  console.log('데이터베이스 연결 종료 중...');
   await pool.end();
   console.log('✅ 데이터베이스 연결 종료 완료');
   process.exit(0);

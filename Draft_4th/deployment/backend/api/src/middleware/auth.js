@@ -13,17 +13,15 @@ const authMiddleware = (req, res, next) => {
     if (!authHeader) {
       return res.status(401).json({
         success: false,
-        message: 'No authorization header provided'
-      });
+        message: 'No authorization header provided'});
     }
 
     // Check if header format is correct (Bearer <token>)
-    const parts = authHeader.split(' ');
+    const parts = authHeader.split('');
     if (parts.length !== 2 || parts[0] !== 'Bearer') {
       return res.status(401).json({
         success: false,
-        message: 'Invalid authorization header format'
-      });
+        message: 'Invalid authorization header format'});
     }
 
     const token = parts[1];
@@ -35,8 +33,7 @@ const authMiddleware = (req, res, next) => {
     if (decoded.role !== 'admin') {
       return res.status(403).json({
         success: false,
-        message: 'Insufficient permissions'
-      });
+        message: 'Insufficient permissions'});
     }
 
     // Add user info to request object
@@ -51,20 +48,17 @@ const authMiddleware = (req, res, next) => {
     if (error.name === 'TokenExpiredError') {
       return res.status(401).json({
         success: false,
-        message: 'Token has expired'
-      });
+        message: 'Token has expired'});
     } else if (error.name === 'JsonWebTokenError') {
       return res.status(401).json({
         success: false,
-        message: 'Invalid token'
-      });
+        message: 'Invalid token'});
     }
 
     console.error('Auth middleware error:', error);
     return res.status(500).json({
       success: false,
-      message: 'Internal server error'
-    });
+      message: 'Internal server error'});
   }
 };
 
@@ -80,7 +74,7 @@ const optionalAuth = (req, res, next) => {
       return next();
     }
 
-    const parts = authHeader.split(' ');
+    const parts = authHeader.split('');
     if (parts.length !== 2 || parts[0] !== 'Bearer') {
       return next();
     }

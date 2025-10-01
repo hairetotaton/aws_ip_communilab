@@ -28,8 +28,7 @@ router.post('/', async (req, res) => {
     if (!clientId) {
       return res.status(400).json({
         success: false,
-        message: '클라이언트 정보가 필요합니다.'
-      });
+        message: '클라이언트 정보가 필요합니다.'});
     }
 
     const normalizeWorkHours = (value) => {
@@ -126,8 +125,7 @@ router.post('/', async (req, res) => {
           urgency_level,
           status
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'submitted'
-        ) RETURNING id
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'submitted') RETURNING id
       `;
       
       const requestResult = await client.query(requestQuery, [
@@ -164,8 +162,7 @@ router.post('/', async (req, res) => {
           $5, 
           'confirmed',
           CURRENT_TIMESTAMP,
-          CURRENT_TIMESTAMP + INTERVAL '30 days'
-        ) RETURNING *
+          CURRENT_TIMESTAMP + INTERVAL '30 days') RETURNING *
       `;
 
       const projectResult = await client.query(projectQuery, [
@@ -238,8 +235,7 @@ router.get('/', async (req, res) => {
     console.error('Projects fetch error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch projects'
-    });
+      message: 'Failed to fetch projects'});
   }
 });
 
@@ -264,8 +260,7 @@ router.get('/:id', async (req, res) => {
     if (result.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'Project not found'
-      });
+        message: 'Project not found'});
     }
 
     res.json({
@@ -276,8 +271,7 @@ router.get('/:id', async (req, res) => {
     console.error('Project fetch error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch project'
-    });
+      message: 'Failed to fetch project'});
   }
 });
 

@@ -110,14 +110,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       
       return { 
         success: false, 
-        message: response.data.message || 'Login failed' 
-      };
+        message: response.data.message || 'Login failed'};
     } catch (error: any) {
       console.error('Login error:', error);
       return { 
         success: false, 
-        message: error.response?.data?.message || 'Login failed. Please try again.' 
-      };
+        message: error.response?.data?.message || 'Login failed. Please try again.'};
     }
   };
 

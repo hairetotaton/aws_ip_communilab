@@ -25,7 +25,7 @@ CREATE TABLE clients (
     industry VARCHAR(100),
     
     -- 시스템 정보
-    status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'verified', 'active', 'inactive')),
+    status VARCHAR(20) DEFAULT 'pending'CHECK (status IN ('pending', 'verified', 'active', 'inactive')),
     email_verified_at TIMESTAMP,
     phone_verified_at TIMESTAMP,
     
@@ -75,7 +75,7 @@ CREATE TABLE interpreters (
     success_rate DECIMAL(5,2) DEFAULT 0.00,
     
     -- 시스템 정보
-    status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'verified', 'active', 'inactive', 'suspended')),
+    status VARCHAR(20) DEFAULT 'pending'CHECK (status IN ('pending', 'verified', 'active', 'inactive', 'suspended')),
     verified_at TIMESTAMP,
     
     -- 감사 필드

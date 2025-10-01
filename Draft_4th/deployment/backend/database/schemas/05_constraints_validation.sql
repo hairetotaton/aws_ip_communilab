@@ -27,10 +27,7 @@ RETURNS BOOLEAN AS $$
 BEGIN
     -- 최소 8자, 대소문자, 숫자, 특수문자 포함
     RETURN LENGTH(password) >= 8 
-        AND password ~ '[a-z]' 
-        AND password ~ '[A-Z]' 
-        AND password ~ '[0-9]' 
-        AND password ~ '[^A-Za-z0-9]';
+        AND password ~ '[a-z]'AND password ~ '[A-Z]'AND password ~ '[0-9]'AND password ~ '[^A-Za-z0-9]';
 END;
 $$ LANGUAGE plpgsql;
 

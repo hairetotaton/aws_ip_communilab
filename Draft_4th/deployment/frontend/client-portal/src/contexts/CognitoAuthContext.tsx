@@ -72,7 +72,7 @@ export const CognitoAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
         const userData: User = {
           username: authUser.username,
           email: attributes.email,
-          role: adminStatus ? 'admin' : 'user',
+          role: adminStatus ? 'admin': 'user',
           attributes: attributes as Record<string, string>
         };
         
@@ -116,14 +116,12 @@ export const CognitoAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
             return {
               success: false,
               needsNewPassword: true,
-              message: 'New password required'
-            };
+              message: 'New password required'};
           case 'CONFIRM_SIGN_IN_WITH_MFA_CODE':
             return {
               success: false,
               needsMFA: true,
-              message: 'MFA code required'
-            };
+              message: 'MFA code required'};
           case 'DONE':
             // Sign-in successful
             break;
@@ -146,8 +144,7 @@ export const CognitoAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
           await signOut();
           return {
             success: false,
-            message: 'Access denied. Admin privileges required.'
-          };
+            message: 'Access denied. Admin privileges required.'};
         }
         
         // Refresh authentication state
@@ -155,14 +152,12 @@ export const CognitoAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
         
         return {
           success: true,
-          message: 'Login successful'
-        };
+          message: 'Login successful'};
       }
       
       return {
         success: false,
-        message: 'Login failed'
-      };
+        message: 'Login failed'};
     } catch (error: any) {
       console.error('Login error:', error);
       
@@ -170,35 +165,29 @@ export const CognitoAuthProvider: React.FC<{ children: ReactNode }> = ({ childre
       if (error.name === 'NotAuthorizedException') {
         return {
           success: false,
-          message: 'Invalid username or password'
-        };
+          message: 'Invalid username or password'};
       } else if (error.name === 'UserNotFoundException') {
         return {
           success: false,
-          message: 'User not found'
-        };
+          message: 'User not found'};
       } else if (error.name === 'UserNotConfirmedException') {
         return {
           success: false,
-          message: 'User account not confirmed'
-        };
+          message: 'User account not confirmed'};
       } else if (error.name === 'PasswordResetRequiredException') {
         return {
           success: false,
           needsPasswordReset: true,
-          message: 'Password reset required'
-        };
+          message: 'Password reset required'};
       } else if (error.name === 'TooManyRequestsException') {
         return {
           success: false,
-          message: 'Too many failed attempts. Please try again later.'
-        };
+          message: 'Too many failed attempts. Please try again later.'};
       }
       
       return {
         success: false,
-        message: error.message || 'Login failed. Please try again.'
-      };
+        message: error.message || 'Login failed. Please try again.'};
     }
   };
 

@@ -16,7 +16,7 @@ interface ClientData {
 }
 
 const App: React.FC = () => {
-  const [currentStep, setCurrentStep] = useState<'signup' | 'project'>('signup');
+  const [currentStep, setCurrentStep] = useState<'signup'| 'project'>('signup');
   const [clientData, setClientData] = useState<ClientData | null>(null);
 
   const handleSignUpSuccess = (data: ClientData) => {
@@ -45,7 +45,7 @@ const App: React.FC = () => {
         alert('프로젝트 정보가 성공적으로 등록되었습니다!');
         // 완료 후 처리 (예: 새로운 페이지로 이동 또는 초기화)
       } else {
-        alert('프로젝트 등록 중 오류가 발생했습니다: ' + result.message);
+        alert('프로젝트 등록 중 오류가 발생했습니다: '+ result.message);
       }
     } catch (error) {
       console.error('Project submission error:', error);

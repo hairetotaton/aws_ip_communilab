@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Generate interpreters.json from interpreters.csv and interpreter_chunks.csv."""
-
-from __future__ import annotations
+"""Generate interpreters.json from interpreters.csv and interpreter_chunks.csv."""from __future__ import annotations
 
 import csv
 import json
@@ -14,11 +12,7 @@ from typing import Dict, Iterable, List
 
 ROOT = Path(__file__).resolve().parents[4]
 
-CSV_META_PATH = ROOT / 'deployment' / 'interpreter_chunks.csv'
-CSV_SUMMARY_PATH = ROOT / 'deployment' / 'interpreters.csv'
-OUTPUT_PATH = ROOT / 'deployment' / 'backend' / 'api' / 'data' / 'interpreters.json'
-
-INDUSTRY_KEYS = {
+CSV_META_PATH = ROOT / 'deployment'/ 'interpreter_chunks.csv'CSV_SUMMARY_PATH = ROOT / 'deployment'/ 'interpreters.csv'OUTPUT_PATH = ROOT / 'deployment'/ 'backend'/ 'api'/ 'data'/ 'interpreters.json'INDUSTRY_KEYS = {
     'IT/기술/통신': 'pjt_it',
     '노동/노무/인사/HR': 'pjt_hr',
     '법률/규제/행정': 'pjt_law',
@@ -43,18 +37,12 @@ INDUSTRY_KEYS = {
 @dataclass
 class Interpreter:
     talent_id: str
-    name: str = ''
-    specialization_tags: List[str] = field(default_factory=list)
+    name: str = ''specialization_tags: List[str] = field(default_factory=list)
     has_certificate: bool = False
     has_lecture_exp: bool = False
-    average_client_rating: str = ''
-    average_comlab_rating: str = ''
-    work_experience_years: float | None = None
+    average_client_rating: str = ''average_comlab_rating: str = ''work_experience_years: float | None = None
     industry_client_summary: List[Dict[str, object]] = field(default_factory=list)
-    work_experience_text: str = ''
-    certifications_text: str = ''
-    other_details_text: str = ''
-    has_medical_expertise: bool = False
+    work_experience_text: str = ''certifications_text: str = ''other_details_text: str = ''has_medical_expertise: bool = False
     has_legal_experience: bool = False
     has_semiconductor_experience: bool = False
     has_defense_experience: bool = False
@@ -135,10 +123,7 @@ def load_summary_csv() -> Dict[str, Interpreter]:
             interpreter.name = row.get('name', '').strip()
             interpreter.average_client_rating = str(row.get('average_client_rating', '')).strip()
             interpreter.average_comlab_rating = str(row.get('average_comlab_rating', '')).strip()
-            interpreter.has_certificate = str(row.get('has_certificate', '')).strip().lower() == 'true'
-            interpreter.has_lecture_exp = str(row.get('has_lecture_exp', '')).strip().lower() == 'true'
-
-            years = row.get('work_experience_years')
+            interpreter.has_certificate = str(row.get('has_certificate', '')).strip().lower() == 'true'interpreter.has_lecture_exp = str(row.get('has_lecture_exp', '')).strip().lower() == 'true'years = row.get('work_experience_years')
             try:
                 interpreter.work_experience_years = float(years) if years == years else None  # NaN check
             except (TypeError, ValueError):
@@ -155,13 +140,7 @@ def load_summary_csv() -> Dict[str, Interpreter]:
             interpreter.certifications_text = str(row.get('certifications', '')).strip()
             interpreter.other_details_text = str(row.get('other_details', '')).strip()
 
-            interpreter.has_medical_expertise = str(row.get('has_medical_expertise', '')).strip().lower() == 'true'
-            interpreter.has_legal_experience = str(row.get('has_legal_experience', '')).strip().lower() == 'true'
-            interpreter.has_semiconductor_experience = str(row.get('has_semiconductor_experience', '')).strip().lower() == 'true'
-            interpreter.has_defense_experience = str(row.get('has_defense_experience', '')).strip().lower() == 'true'
-            interpreter.has_top_tier_diplomacy = str(row.get('has_top_tier_diplomacy', '')).strip().lower() == 'true'
-            interpreter.has_it_inhouse_experience = str(row.get('has_it_inhouse_experience', '')).strip().lower() == 'true'
-            specializations = row.get('primary_specializations', '')
+            interpreter.has_medical_expertise = str(row.get('has_medical_expertise', '')).strip().lower() == 'true'interpreter.has_legal_experience = str(row.get('has_legal_experience', '')).strip().lower() == 'true'interpreter.has_semiconductor_experience = str(row.get('has_semiconductor_experience', '')).strip().lower() == 'true'interpreter.has_defense_experience = str(row.get('has_defense_experience', '')).strip().lower() == 'true'interpreter.has_top_tier_diplomacy = str(row.get('has_top_tier_diplomacy', '')).strip().lower() == 'true'interpreter.has_it_inhouse_experience = str(row.get('has_it_inhouse_experience', '')).strip().lower() == 'true'specializations = row.get('primary_specializations', '')
             if specializations:
                 interpreter.specialization_tags = [tag.strip() for tag in specializations.split(',') if tag.strip()]
     return interpreters
@@ -173,10 +152,8 @@ def load_chunks(interpreters: Dict[str, Interpreter]) -> None:
         for row in reader:
             talent_id = row.get('talent_id')
             text = row.get('text_chunk', '').strip()
-            source_type = row.get('source_type', '').upper() or 'INDUSTRY_EXP'
-            if source_type == 'INDUSTRY_EXP' and not row.get('source_type'):
-                source_type = 'INDUSTRY_EXP'
-            if not talent_id or not text:
+            source_type = row.get('source_type', '').upper() or 'INDUSTRY_EXP'if source_type == 'INDUSTRY_EXP'and not row.get('source_type'):
+                source_type = 'INDUSTRY_EXP'if not talent_id or not text:
                 continue
             interpreter = interpreters.setdefault(talent_id, Interpreter(talent_id=talent_id))
             interpreter.add_chunk(source_type, text)

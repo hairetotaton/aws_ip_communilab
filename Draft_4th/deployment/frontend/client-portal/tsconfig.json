@@ -7,12 +7,10 @@
     "lib": [
       "ES2022",
       "DOM",
-      "DOM.Iterable"
-    ],
+      "DOM.Iterable"],
     "skipLibCheck": true,
     "types": [
-      "node"
-    ],
+      "node"],
     "moduleResolution": "bundler",
     "isolatedModules": true,
     "moduleDetection": "force",
@@ -20,8 +18,7 @@
     "jsx": "react-jsx",
     "paths": {
       "@/*": [
-        "./*"
-      ]
+        "./*"]
     },
     "allowImportingTsExtensions": true,
     "noEmit": true

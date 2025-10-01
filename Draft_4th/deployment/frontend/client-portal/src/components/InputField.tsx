@@ -39,8 +39,7 @@ const InputField: React.FC<InputFieldProps> = ({
         onChange={(e) => onChange?.(e.target.value)}
         required={required}
         disabled={disabled}
-        className="block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm bg-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
-      />
+        className="block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm bg-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"/>
     </div>
   );
 };

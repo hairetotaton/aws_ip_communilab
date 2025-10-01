@@ -11,7 +11,7 @@ interface FormFieldProps {
   className?: string;
 }
 
-const FormField: React.FC<FormFieldProps> = ({ label, children, className = '' }) => (
+const FormField: React.FC<FormFieldProps> = ({ label, children, className = ''}) => (
   <div className={`flex flex-col w-full ${className}`}>
     <label className="font-medium text-xl text-zinc-700 mb-5">
       {label}
@@ -32,23 +32,13 @@ const Checkbox: React.FC<CheckboxProps> = ({ id, label, name, checked = false, o
     <div className="flex items-center gap-2">
         <div className="relative flex items-center">
             <input
-                type="checkbox"
-                id={id}
+                type="checkbox"id={id}
                 name={name}
                 checked={checked}
                 onChange={(event) => onChange?.(event.target.checked)}
-                className="peer appearance-none h-7 w-7 bg-white rounded border border-gray-400 checked:bg-blue-600 checked:border-blue-600 focus:outline-none transition-colors"
-            />
+                className="peer appearance-none h-7 w-7 bg-white rounded border border-gray-400 checked:bg-blue-600 checked:border-blue-600 focus:outline-none transition-colors"/>
             <svg
-                className="absolute w-5 h-5 left-1 top-1 text-white pointer-events-none hidden peer-checked:block"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-            >
+                className="absolute w-5 h-5 left-1 top-1 text-white pointer-events-none hidden peer-checked:block"xmlns="http://www.w3.org/2000/svg"viewBox="0 0 24 24"fill="none"stroke="currentColor"strokeWidth="4"strokeLinecap="round"strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
         </div>
@@ -70,14 +60,12 @@ const RadioButton: React.FC<RadioProps> = ({ id, label, name, value, checked = f
     <div className="flex items-center gap-2">
         <div className="relative flex items-center">
             <input
-                type="radio"
-                id={id}
+                type="radio"id={id}
                 name={name}
                 value={value || label}
                 checked={checked}
                 onChange={onChange}
-                className="peer appearance-none h-7 w-7 bg-white rounded-full border border-gray-400 checked:border-blue-600 focus:outline-none transition-colors"
-            />
+                className="peer appearance-none h-7 w-7 bg-white rounded-full border border-gray-400 checked:border-blue-600 focus:outline-none transition-colors"/>
             <div className="absolute w-3.5 h-3.5 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-600 hidden peer-checked:block"></div>
         </div>
         <label htmlFor={id} className="text-lg text-zinc-600 whitespace-nowrap">{label}</label>
@@ -128,8 +116,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
     '비즈니스 미팅',
     '수행 통역',
     '팸투어',
-    '리에종'
-  ];
+    '리에종'];
   const interpretationTypes = ["순차통역", "동시통역", "위스퍼링"];
   const languages = [
     ["영어", "중국어", "대만어", "일본어", "스페인어"],
@@ -140,8 +127,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
 
   const industries = [
     'IT/기술/통신', '노동/노무/인사/HR', '법률/규제/행정', '조선/해양/물류', '금융/경제/보험/회계/세무', 'IPO/IR/투자자관계/증권상장', '에너지/자원/환경/기후', '반도체/디스플레이/전자', '블록체인/가상자산/핀테크',
-    '의료/제약/보건/바이오', '식품/농업/F&B', '소비재/유통/리테일/마케팅', '건설/건축/인프라', '국방/안보/방위산업/무기', '자동차/모빌리티/항공우주', '외교/정치/국제관계/북한', '배터리/전기화학/소재', '문화/엔터/미디어/스포츠'
-  ];
+    '의료/제약/보건/바이오', '식품/농업/F&B', '소비재/유통/리테일/마케팅', '건설/건축/인프라', '국방/안보/방위산업/무기', '자동차/모빌리티/항공우주', '외교/정치/국제관계/북한', '배터리/전기화학/소재', '문화/엔터/미디어/스포츠'];
   const industryColumns = [industries.slice(0, 9), industries.slice(9)];
 
   const standbyTimes = [
@@ -149,8 +135,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
       '1시간 전',
       '1시간 30분 전',
       '2시간 전',
-      '2시간 이상(협의)'
-  ];
+      '2시간 이상(협의)'];
 
   const priorities = [
     '전문성(Expertise) : 주제 지식 및 전문 용어 이해도',
@@ -206,11 +191,11 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
   };
 
   const handleExperienceLevelChange = (level: string) => {
-    setSelectedExperienceLevel(level === selectedExperienceLevel ? '' : level);
+    setSelectedExperienceLevel(level === selectedExperienceLevel ? '': level);
   };
 
   const handleDailyWorkHoursChange = (hours: string) => {
-    setSelectedDailyWorkHours(hours === selectedDailyWorkHours ? '' : hours);
+    setSelectedDailyWorkHours(hours === selectedDailyWorkHours ? '': hours);
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -257,7 +242,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
       industries: selectedIndustries, // Send as array, backend will handle
       experienceLevel: selectedExperienceLevel || undefined,
       dailyWorkHours: selectedDailyWorkHours || undefined,
-      standbyTime: selectedStandbyTime !== '(선택)' ? selectedStandbyTime : undefined,
+      standbyTime: selectedStandbyTime !== '(선택)'? selectedStandbyTime : undefined,
       priorities: selectedPriorities,
       additionalRequests: additionalRequests || undefined
     };
@@ -318,8 +303,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
 
       const recommendationResponse = await axios.post('/recommendations', recommendationPayload, {
         headers: {
-          'Content-Type': 'application/json'
-        }
+          'Content-Type': 'application/json'}
       });
 
       let recommendationHtml: string | null = null;
@@ -393,15 +377,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
           {/* Left Column */}
           <div className="flex-1 flex flex-col gap-9 mr-10">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-9">
-                <FormField label="행사 종류" className="min-w-0">
-                    <div className="relative w-full" ref={eventTypeRef}>
+                <FormField label="행사 종류"className="min-w-0">
+                    <div className="relative w-full"ref={eventTypeRef}>
                         <button
-                            type="button"
-                            onClick={() => setIsEventTypeOpen(!isEventTypeOpen)}
+                            type="button"onClick={() => setIsEventTypeOpen(!isEventTypeOpen)}
                             className={dropdownTriggerClasses}
                         >
-                            <span className={selectedEventType === '(선택)' ? 'text-slate-400' : 'text-slate-700'}>{selectedEventType}</span>
-                            <ChevronDownIcon className="h-6 w-6 text-slate-400" />
+                            <span className={selectedEventType === '(선택)'? 'text-slate-400': 'text-slate-700'}>{selectedEventType}</span>
+                            <ChevronDownIcon className="h-6 w-6 text-slate-400"/>
                         </button>
                         {isEventTypeOpen && (
                             <div className="absolute z-10 w-full mt-1 bg-white border border-black/20 rounded-lg shadow-lg p-3 flex flex-col gap-2">
@@ -413,13 +396,13 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
                                             setIsEventTypeOpen(false);
                                         }}
                                         className={`p-3 rounded-lg cursor-pointer text-lg flex items-center gap-4 transition-colors hover:bg-gray-100
-                                ${selectedEventType === type ? 'text-[#1455FE]' : 'text-[#6B6B6B]'}
+                                ${selectedEventType === type ? 'text-[#1455FE]': 'text-[#6B6B6B]'}
                             `}
                                     >
                                         <div className={`w-5 h-5 border-[1.5px] rounded-sm flex-shrink-0 flex items-center justify-center
-                                            ${selectedEventType === type ? 'border-[#1455FE] bg-[#1455FE]' : 'border-[#A3A3A3]'}
+                                            ${selectedEventType === type ? 'border-[#1455FE] bg-[#1455FE]': 'border-[#A3A3A3]'}
                                         `}>
-                                            {selectedEventType === type && <CheckIcon className="h-4 w-4" />}
+                                            {selectedEventType === type && <CheckIcon className="h-4 w-4"/>}
                                         </div>
                                         <span>{type}</span>
                                     </div>
@@ -428,22 +411,16 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
                         )}
                     </div>
                 </FormField>
-                <FormField label="행사 날짜" className="min-w-0">
+                <FormField label="행사 날짜"className="min-w-0">
                     <div className="relative z-10 w-full">
                         <ReactDatePicker
-                            id="event-date"
-                            selected={eventDate}
+                            id="event-date"selected={eventDate}
                             onChange={(date) => setEventDate(date)}
-                            dateFormat="yyyy/MM/dd"
-                            placeholderText="YY/MM/DD"
-                            className={`${baseControlClasses} pr-12`}
-                            wrapperClassName="block w-full"
-                            popperClassName="react-datepicker-popper"
-                            autoComplete="off"
-                            isClearable
+                            dateFormat="yyyy/MM/dd"placeholderText="YY/MM/DD"className={`${baseControlClasses} pr-12`}
+                            wrapperClassName="block w-full"popperClassName="react-datepicker-popper"autoComplete="off"isClearable
                         />
                         <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4 text-slate-400">
-                           <CalendarIcon className="h-6 w-6" />
+                           <CalendarIcon className="h-6 w-6"/>
                         </span>
                     </div>
                 </FormField>
@@ -452,19 +429,15 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
             <div className="grid grid-cols-1 sm:grid-cols-[3fr_1fr] gap-8">
               <FormField label="행사명">
                 <input
-                  type="text"
-                  placeholder="예: CommuniLab Tech Forum"
-                  value={eventName}
+                  type="text"placeholder="예: CommuniLab Tech Forum"value={eventName}
                   onChange={(event) => setEventName(event.target.value)}
                   className={baseControlClasses}
                 />
               </FormField>
-              <FormField label="필요 인원" className="sm:mt-auto">
+              <FormField label="필요 인원"className="sm:mt-auto">
                 <div className="relative">
                   <input
-                    type="text"
-                    placeholder="숫자만 입력"
-                    value={requiredPeople}
+                    type="text"placeholder="숫자만 입력"value={requiredPeople}
                     onChange={(event) => {
                       const numericValue = event.target.value.replace(/[^0-9]/g, '');
                       setRequiredPeople(numericValue);
@@ -483,8 +456,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
                          key={type}
                          id={`type-${type}`}
                          label={type}
-                         name="interpretation_type"
-                         checked={selectedInterpretationTypes.includes(type)}
+                         name="interpretation_type"checked={selectedInterpretationTypes.includes(type)}
                          onChange={(checked) => handleInterpretationTypeChange(type, checked)}
                        />
                      ))}
@@ -500,8 +472,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
                               key={lang}
                               id={`lang-${lang}`}
                               label={lang}
-                              name="language"
-                              checked={selectedLanguages.includes(lang)}
+                              name="language"checked={selectedLanguages.includes(lang)}
                               onChange={(checked) => handleLanguageChange(lang, checked)}
                             />
                           ))}
@@ -511,14 +482,13 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
             </FormField>
 
             <FormField label="산업분야(최대 3개 선택가능)">
-                <div className="relative w-full" ref={industryRef}>
+                <div className="relative w-full"ref={industryRef}>
                     <button
-                        type="button"
-                        onClick={() => setIsIndustryOpen(!isIndustryOpen)}
+                        type="button"onClick={() => setIsIndustryOpen(!isIndustryOpen)}
                         className={dropdownTriggerClasses}
                     >
                         <span>(선택)</span>
-                        <ChevronDownIcon className="h-5 w-5 text-slate-400" />
+                        <ChevronDownIcon className="h-5 w-5 text-slate-400"/>
                     </button>
                     {isIndustryOpen && (
                         <div className="absolute z-10 w-full mt-1 bg-white border border-black/20 rounded-lg shadow-lg p-3">
@@ -532,14 +502,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
                                                     key={industry}
                                                     onClick={() => handleIndustrySelect(industry)}
                                                     className={`p-3 rounded-lg cursor-pointer text-lg flex items-center gap-4 transition-colors hover:bg-gray-100 whitespace-normal
-                                                        ${index === 0 && colIndex === 0 ? 'bg-gray-200/80' : ''}
-                                                        ${isSelected ? 'text-[#1455FE]' : 'text-[#6B6B6B]'}
+                                                        ${index === 0 && colIndex === 0 ? 'bg-gray-200/80': ''}
+                                                        ${isSelected ? 'text-[#1455FE]': 'text-[#6B6B6B]'}
                                                     `}
                                                 >
                                                     <div className={`w-5 h-5 border-[1.5px] rounded-sm flex-shrink-0 flex items-center justify-center
-                                                        ${isSelected ? 'border-[#1455FE] bg-[#1455FE]' : 'border-[#A3A3A3]'}
+                                                        ${isSelected ? 'border-[#1455FE] bg-[#1455FE]': 'border-[#A3A3A3]'}
                                                     `}>
-                                                        {isSelected && <CheckIcon className="w-3 h-3 text-white" />}
+                                                        {isSelected && <CheckIcon className="w-3 h-3 text-white"/>}
                                                     </div>
                                                     <span>{industry}</span>
                                                 </div>
@@ -557,7 +527,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
                       <div key={industry} className="bg-blue-100/60 text-blue-800 text-base font-medium px-3 py-1.5 rounded-lg flex items-center gap-2">
                         <span>{industry}</span>
                         <button onClick={() => removeIndustry(industry)} className="text-blue-800 hover:text-blue-900">
-                          <CloseIcon className="w-4 h-4" />
+                          <CloseIcon className="w-4 h-4"/>
                         </button>
                       </div>
                     ))}
@@ -578,8 +548,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
                         key={level}
                         id={`exp-${level}`}
                         label={level}
-                        name="experience"
-                        checked={selectedExperienceLevel === level}
+                        name="experience"checked={selectedExperienceLevel === level}
                         onChange={() => handleExperienceLevelChange(level)}
                       />
                     ))}
@@ -593,8 +562,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
                         key={time}
                         id={`time-${time}`}
                         label={time}
-                        name="daily_work_hours"
-                        checked={selectedDailyWorkHours === time}
+                        name="daily_work_hours"checked={selectedDailyWorkHours === time}
                         onChange={() => handleDailyWorkHoursChange(time)}
                       />
                     ))}
@@ -602,14 +570,13 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
             </FormField>
 
             <FormField label="사전 대기 시간">
-                <div className="relative" ref={standbyTimeRef}>
+                <div className="relative"ref={standbyTimeRef}>
                     <button 
-                        type="button"
-                        onClick={() => setIsStandbyTimeOpen(!isStandbyTimeOpen)}
+                        type="button"onClick={() => setIsStandbyTimeOpen(!isStandbyTimeOpen)}
                         className={dropdownTriggerClasses}
                     >
                         <span>{selectedStandbyTime}</span>
-                        <ChevronDownIcon className="h-5 w-5" />
+                        <ChevronDownIcon className="h-5 w-5"/>
                     </button>
                     {isStandbyTimeOpen && (
                         <div className="absolute z-10 w-full mt-1 bg-white border border-black/20 rounded-lg shadow-lg p-3 flex flex-col gap-2">
@@ -621,14 +588,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
                                         setIsStandbyTimeOpen(false);
                                     }}
                                     className={`p-3 rounded-lg cursor-pointer text-base flex items-center gap-3 transition-colors hover:bg-gray-100
-                                        ${index === 0 ? 'bg-gray-200/80' : ''}
-                                        ${selectedStandbyTime === time ? 'text-[#1455FE]' : 'text-[#6B6B6B]'}
+                                        ${index === 0 ? 'bg-gray-200/80': ''}
+                                        ${selectedStandbyTime === time ? 'text-[#1455FE]': 'text-[#6B6B6B]'}
                                     `}
                                 >
                                     <div className={`w-4 h-4 border border-gray-300 rounded-sm flex-shrink-0 flex items-center justify-center
-                                        ${selectedStandbyTime === time ? 'border-[#1455FE] bg-[#1455FE]' : 'border-[#A3A3A3]'}
+                                        ${selectedStandbyTime === time ? 'border-[#1455FE] bg-[#1455FE]': 'border-[#A3A3A3]'}
                                     `}>
-                                         {selectedStandbyTime === time && <CheckIcon className="w-3 h-3 text-white" />}
+                                         {selectedStandbyTime === time && <CheckIcon className="w-3 h-3 text-white"/>}
                                     </div>
                                     <span>{time}</span>
                                 </div>
@@ -639,14 +606,13 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
             </FormField>
 
             <FormField label="평가항목 우선순위">
-                 <div className="relative" ref={priorityRef}>
+                 <div className="relative"ref={priorityRef}>
                     <button
-                        type="button"
-                        onClick={() => setIsPriorityOpen(!isPriorityOpen)}
+                        type="button"onClick={() => setIsPriorityOpen(!isPriorityOpen)}
                         className={dropdownTriggerClasses}
                     >
                         <span>(선택) 순위에 따라 순서대로 선택해 주세요.</span>
-                        <ChevronDownIcon className="h-5 w-5 text-slate-400" />
+                        <ChevronDownIcon className="h-5 w-5 text-slate-400"/>
                     </button>
                     {isPriorityOpen && (
                         <div className="absolute z-10 w-full mt-1 bg-white border border-black/20 rounded-lg shadow-lg p-3 flex flex-col gap-2">
@@ -657,14 +623,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
                                         key={priority}
                                         onClick={() => handlePrioritySelect(priority)}
                                         className={`p-3 rounded-lg cursor-pointer text-lg flex items-center gap-4 transition-colors hover:bg-gray-100
-                                            ${index === 0 ? 'bg-gray-200/80' : ''}
-                                            ${isSelected ? 'text-[#1455FE]' : 'text-[#6B6B6B]'}
+                                            ${index === 0 ? 'bg-gray-200/80': ''}
+                                            ${isSelected ? 'text-[#1455FE]': 'text-[#6B6B6B]'}
                                         `}
                                     >
                                         <div className={`w-5 h-5 border-[1.5px] rounded-sm flex-shrink-0 flex items-center justify-center
-                                            ${isSelected ? 'border-[#1455FE] bg-[#1455FE]' : 'border-[#A3A3A3]'}
+                                            ${isSelected ? 'border-[#1455FE] bg-[#1455FE]': 'border-[#A3A3A3]'}
                                         `}>
-                                            {isSelected && <CheckIcon className="w-3 h-3 text-white" />}
+                                            {isSelected && <CheckIcon className="w-3 h-3 text-white"/>}
                                         </div>
                                         <span>{priority}</span>
                                     </div>
@@ -680,7 +646,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
                         <span className="bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold">{index + 1}</span>
                         <span className="flex-1 text-sm md:text-base">{priority}</span>
                         <button onClick={() => removePriority(priority)} className="text-gray-500 hover:text-gray-700">
-                          <CloseIcon className="w-4 h-4" />
+                          <CloseIcon className="w-4 h-4"/>
                         </button>
                       </div>
                     ))}
@@ -694,18 +660,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
             <FormField label="기타 요청사항">
                 <textarea
                   rows={6}
-                  placeholder="다른 요청 사항이 있는 경우 자유롭게 입력해 주세요."
-                  value={additionalRequests}
+                  placeholder="다른 요청 사항이 있는 경우 자유롭게 입력해 주세요."value={additionalRequests}
                   onChange={(event) => setAdditionalRequests(event.target.value)}
-                  className="w-full bg-white border border-gray-300 rounded-xl p-3 text-base placeholder-zinc-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition resize-none"
-                ></textarea>
+                  className="w-full bg-white border border-gray-300 rounded-xl p-3 text-base placeholder-zinc-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition resize-none"></textarea>
             </FormField>
             
             <div className="mt-auto pt-4">
               <button
-                type="submit"
-                className="w-full bg-[#E7EDFF] text-[#1455FE] border-2 border-[#5080FF] font-semibold rounded-xl py-3 text-center text-base hover:bg-indigo-200/80 transition duration-200"
-              >
+                type="submit"className="w-full bg-[#E7EDFF] text-[#1455FE] border-2 border-[#5080FF] font-semibold rounded-xl py-3 text-center text-base hover:bg-indigo-200/80 transition duration-200">
                 입력완료
               </button>
             </div>

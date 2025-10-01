@@ -7,7 +7,7 @@ interface FormFieldProps {
   className?: string;
 }
 
-const FormField: React.FC<FormFieldProps> = ({ label, children, className = '' }) => (
+const FormField: React.FC<FormFieldProps> = ({ label, children, className = ''}) => (
   <div className={`flex flex-col gap-6 ${className}`}>
     <span className="text-2xl font-black text-slate-800">
       {label}
@@ -28,22 +28,12 @@ const Checkbox: React.FC<CheckboxProps> = ({ id, label, name }) => (
   <label htmlFor={id} className="inline-flex items-center gap-6 cursor-pointer hover:text-slate-800">
     <span className="relative flex items-center">
       <input
-        type="checkbox"
-        id={id}
+        type="checkbox"id={id}
         name={name}
         value={label}
-        className="peer h-9 w-9 cursor-pointer appearance-none rounded-lg border-2 border-slate-300 bg-white transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 checked:border-blue-500 checked:bg-blue-500"
-      />
+        className="peer h-9 w-9 cursor-pointer appearance-none rounded-lg border-2 border-slate-300 bg-white transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 checked:border-blue-500 checked:bg-blue-500"/>
       <svg
-        className="pointer-events-none absolute left-2 top-2 hidden h-5 w-5 stroke-[3] text-white peer-checked:block"
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
+        className="pointer-events-none absolute left-2 top-2 hidden h-5 w-5 stroke-[3] text-white peer-checked:block"xmlns="http://www.w3.org/2000/svg"viewBox="0 0 24 24"fill="none"stroke="currentColor"strokeWidth="3"strokeLinecap="round"strokeLinejoin="round">
         <polyline points="20 6 9 17 4 12"></polyline>
       </svg>
     </span>
@@ -61,12 +51,10 @@ const RadioButton: React.FC<RadioProps> = ({ id, label, name }) => (
   <label htmlFor={id} className="inline-flex items-center gap-6 cursor-pointer hover:text-slate-800">
     <span className="relative flex items-center">
       <input
-        type="radio"
-        id={id}
+        type="radio"id={id}
         name={name}
         value={label}
-        className="peer h-9 w-9 cursor-pointer appearance-none rounded-full border-2 border-slate-300 bg-white transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 checked:border-blue-500"
-      />
+        className="peer h-9 w-9 cursor-pointer appearance-none rounded-full border-2 border-slate-300 bg-white transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 checked:border-blue-500"/>
       <span className="absolute left-1/2 top-1/2 hidden h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-500 peer-checked:block"></span>
     </span>
     <span className="text-2xl font-semibold text-slate-700">{label}</span>
@@ -109,8 +97,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
     '비즈니스 미팅', 
     '수행 통역', 
     '팸투어', 
-    '리에종'
-  ];
+    '리에종'];
   const interpretationTypes = ['순차통역', '동시통역', '위스퍼링'];
   const languages = [
     ["영어", "중국어", "대만어", "일본어", "스페인어"],
@@ -121,8 +108,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
 
   const industries = [
     'IT/기술/통신', '노동/노무/인사/HR', '법률/규제/행정', '조선/해양/물류', '금융/경제/보험/회계/세무', 'IPO/IR/투자자관계/증권상장', '에너지/자원/환경/기후', '반도체/디스플레이/전자', '블록체인/가상자산/핀테크',
-    '의료/제약/보건/바이오', '식품/농업/F&B', '소비재/유통/리테일/마케팅', '건설/건축/인프라', '국방/안보/방위산업/무기', '자동차/모빌리티/항공우주', '외교/정치/국제관계/북한', '배터리/전기화학/소재', '문화/엔터/미디어/스포츠'
-  ];
+    '의료/제약/보건/바이오', '식품/농업/F&B', '소비재/유통/리테일/마케팅', '건설/건축/인프라', '국방/안보/방위산업/무기', '자동차/모빌리티/항공우주', '외교/정치/국제관계/북한', '배터리/전기화학/소재', '문화/엔터/미디어/스포츠'];
   const industryColumns = [industries.slice(0, 9), industries.slice(9)];
 
   const standbyTimes = [
@@ -130,8 +116,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
       '1시간 전',
       '1시간 30분 전',
       '2시간 전',
-      '2시간 이상(협의)'
-  ];
+      '2시간 이상(협의)'];
 
   const priorities = [
     '전문성(Expertise) : 주제 지식 및 전문 용어 이해도',
@@ -222,12 +207,10 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
             {/* Row 1 */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-24">
               <FormField label="행사 종류">
-                <div className="relative" ref={eventTypeRef}>
+                <div className="relative"ref={eventTypeRef}>
                   <button 
-                    type="button"
-                    onClick={() => setIsEventTypeOpen(!isEventTypeOpen)}
-                    className="flex w-full items-center justify-between rounded-2xl border-2 border-slate-300 bg-white px-8 py-7 text-2xl font-bold text-slate-700 transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 focus-visible:border-blue-500"
-                  >
+                    type="button"onClick={() => setIsEventTypeOpen(!isEventTypeOpen)}
+                    className="flex w-full items-center justify-between rounded-2xl border-2 border-slate-300 bg-white px-8 py-7 text-2xl font-bold text-slate-700 transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 focus-visible:border-blue-500">
                     <span>{selectedEventType}</span>
                     <ChevronDownIcon />
                   </button>
@@ -241,14 +224,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                                       setIsEventTypeOpen(false);
                                   }}
                                   className={`px-6 py-4 rounded-xl cursor-pointer text-xl flex items-center gap-4 transition-all hover:bg-slate-100
-                                      ${index === 0 ? 'bg-slate-100/80' : ''}
-                                      ${selectedEventType === type ? 'text-blue-600' : 'text-slate-600'}
+                                      ${index === 0 ? 'bg-slate-100/80': ''}
+                                      ${selectedEventType === type ? 'text-blue-600': 'text-slate-600'}
                                   `}
                               >
                                   <div className={`w-8 h-8 border-2 rounded-lg flex-shrink-0 flex items-center justify-center
-                                      ${selectedEventType === type ? 'border-blue-500 bg-blue-500' : 'border-slate-300'}
+                                      ${selectedEventType === type ? 'border-blue-500 bg-blue-500': 'border-slate-300'}
                                   `}>
-                                      {selectedEventType === type && <CheckIcon className="w-5 h-5 text-white" />}
+                                      {selectedEventType === type && <CheckIcon className="w-5 h-5 text-white"/>}
                                   </div>
                                   <span>{type}</span>
                             </div>
@@ -260,10 +243,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
               <FormField label="행사 날짜">
                 <div className="relative">
                   <input
-                      id="event-date"
-                      type="text"
-                      placeholder="YY/MM/DD"
-                      onFocus={(e) => {
+                      id="event-date"type="text"placeholder="YY/MM/DD"onFocus={(e) => {
                           e.currentTarget.type = 'date';
                           try { (e.currentTarget as any).showPicker(); } catch (e) { /* Fallback for browsers that don't support showPicker() */ }
                       }}
@@ -276,7 +256,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                       value={eventDate}
                       className={`${inputBaseClasses} pr-14`}
                   />
-                  <label htmlFor="event-date" className="absolute inset-y-0 right-0 flex items-center pr-5 cursor-pointer">
+                  <label htmlFor="event-date"className="absolute inset-y-0 right-0 flex items-center pr-5 cursor-pointer">
                      <CalendarIcon />
                   </label>
               </div>
@@ -284,7 +264,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
             </div>
             <FormField label="필요 경력">
                 <div className="flex flex-wrap gap-x-24 gap-y-14">
-                    {experienceLevels.map((level) => <RadioButton key={level} id={`exp-${level}`} label={level} name="experience" />)}
+                    {experienceLevels.map((level) => <RadioButton key={level} id={`exp-${level}`} label={level} name="experience"/>)}
                 </div>
             </FormField>
 
@@ -292,9 +272,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
             <FormField label="필요 인원">
                 <div className="relative">
                   <input
-                    type="text"
-                    placeholder="숫자만 입력 가능"
-                    className={inputBaseClasses}
+                    type="text"placeholder="숫자만 입력 가능"className={inputBaseClasses}
                     value={requiredPeople}
                     onChange={(e) => setRequiredPeople(e.target.value)}
                   />
@@ -303,23 +281,21 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
             </FormField>
             <FormField label="일별 통역 근무 시간">
                 <div className="flex flex-wrap gap-x-24 gap-y-14">
-                    {dailyWorkHours.map((time) => <RadioButton key={time} id={`time-${time}`} label={time} name="daily_work_hours" />)}
+                    {dailyWorkHours.map((time) => <RadioButton key={time} id={`time-${time}`} label={time} name="daily_work_hours"/>)}
                 </div>
             </FormField>
 
             {/* Row 3 */}
             <FormField label="통역종류(복수선택가능)">
                 <div className="flex flex-wrap gap-x-24 gap-y-12">
-                     {interpretationTypes.map((type) => <Checkbox key={type} id={`interpretation-${type}`} label={type} name="interpretation_type" />)}
+                     {interpretationTypes.map((type) => <Checkbox key={type} id={`interpretation-${type}`} label={type} name="interpretation_type"/>)}
                 </div>
             </FormField>
             <FormField label="사전 대기 시간">
-                <div className="relative" ref={standbyTimeRef}>
+                <div className="relative"ref={standbyTimeRef}>
                     <button 
-                        type="button"
-                        onClick={() => setIsStandbyTimeOpen(!isStandbyTimeOpen)}
-                        className="flex w-full items-center justify-between rounded-2xl border-2 border-slate-300 bg-white px-8 py-7 text-2xl font-bold text-slate-700 transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 focus-visible:border-blue-500"
-                    >
+                        type="button"onClick={() => setIsStandbyTimeOpen(!isStandbyTimeOpen)}
+                        className="flex w-full items-center justify-between rounded-2xl border-2 border-slate-300 bg-white px-8 py-7 text-2xl font-bold text-slate-700 transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 focus-visible:border-blue-500">
                         <span>{selectedStandbyTime}</span>
                         <ChevronDownIcon />
                     </button>
@@ -333,14 +309,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                                         setIsStandbyTimeOpen(false);
                                     }}
                                     className={`px-6 py-4 rounded-xl cursor-pointer text-xl flex items-center gap-4 transition-all hover:bg-slate-100
-                                        ${index === 0 ? 'bg-slate-100/80' : ''}
-                                        ${selectedStandbyTime === time ? 'text-[#1455FE]' : 'text-slate-500'}
+                                        ${index === 0 ? 'bg-slate-100/80': ''}
+                                        ${selectedStandbyTime === time ? 'text-[#1455FE]': 'text-slate-500'}
                                     `}
                                 >
                                     <div className={`w-8 h-8 border-2 rounded-lg flex-shrink-0 flex items-center justify-center
-                                        ${selectedStandbyTime === time ? 'border-[#1455FE] bg-[#1455FE]' : 'border-slate-300'}
+                                        ${selectedStandbyTime === time ? 'border-[#1455FE] bg-[#1455FE]': 'border-slate-300'}
                                     `}>
-                                         {selectedStandbyTime === time && <CheckIcon className="w-5 h-5 text-white" />}
+                                         {selectedStandbyTime === time && <CheckIcon className="w-5 h-5 text-white"/>}
                                     </div>
                                     <span>{time}</span>
                                 </div>
@@ -355,18 +331,16 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                 <div className="flex flex-col gap-14">
                     {languages.map((row, rowIndex) => (
                       <div key={rowIndex} className="flex flex-wrap gap-x-16 gap-y-8">
-                          {row.map((lang) => <Checkbox key={lang} id={`lang-${lang}`} label={lang} name="language" />)}
+                          {row.map((lang) => <Checkbox key={lang} id={`lang-${lang}`} label={lang} name="language"/>)}
                       </div>
                     ))}
                 </div>
             </FormField>
             <FormField label="평가항목 우선순위">
-                 <div className="relative" ref={priorityRef}>
+                 <div className="relative"ref={priorityRef}>
                     <button
-                        type="button"
-                        onClick={() => setIsPriorityOpen(!isPriorityOpen)}
-                        className="flex w-full items-center justify-between rounded-2xl border-2 border-slate-300 bg-white px-8 py-7 text-2xl font-bold text-slate-700 transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 focus-visible:border-blue-500"
-                    >
+                        type="button"onClick={() => setIsPriorityOpen(!isPriorityOpen)}
+                        className="flex w-full items-center justify-between rounded-2xl border-2 border-slate-300 bg-white px-8 py-7 text-2xl font-bold text-slate-700 transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 focus-visible:border-blue-500">
                         <span>(선택) 순위에 따라 순서대로 선택해 주세요.</span>
                         <ChevronDownIcon />
                     </button>
@@ -379,14 +353,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                                         key={priority}
                                         onClick={() => handlePrioritySelect(priority)}
                                     className={`px-6 py-4 rounded-xl cursor-pointer text-xl flex items-center gap-4 transition-all hover:bg-slate-100
-                                            ${index === 0 ? 'bg-slate-100/80' : ''}
-                                            ${isSelected ? 'text-[#1455FE]' : 'text-slate-500'}
+                                            ${index === 0 ? 'bg-slate-100/80': ''}
+                                            ${isSelected ? 'text-[#1455FE]': 'text-slate-500'}
                                         `}
                                     >
                                         <div className={`w-7 h-7 border-[1.5px] rounded-sm flex-shrink-0 flex items-center justify-center
-                                            ${isSelected ? 'border-[#1455FE] bg-[#1455FE]' : 'border-slate-300'}
+                                            ${isSelected ? 'border-[#1455FE] bg-[#1455FE]': 'border-slate-300'}
                                         `}>
-                                            {isSelected && <CheckIcon className="w-5 h-5 text-white" />}
+                                            {isSelected && <CheckIcon className="w-5 h-5 text-white"/>}
                                         </div>
                                         <span>{priority}</span>
                                     </div>
@@ -402,7 +376,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-500 text-xl font-bold text-white">{index + 1}</span>
                         <span className="flex-1 text-2xl leading-relaxed text-slate-700">{priority}</span>
                         <button onClick={() => removePriority(priority)} className="text-slate-400 transition hover:text-slate-600">
-                          <CloseIcon className="h-8 w-8" />
+                          <CloseIcon className="h-8 w-8"/>
                         </button>
                       </div>
                     ))}
@@ -412,12 +386,10 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
 
             {/* Row 5 */}
             <FormField label="산업분야(최대 3개 선택가능)">
-                <div className="relative" ref={industryRef}>
+                <div className="relative"ref={industryRef}>
                     <button
-                        type="button"
-                        onClick={() => setIsIndustryOpen(!isIndustryOpen)}
-                        className="flex w-full items-center justify-between rounded-2xl border-2 border-slate-300 bg-white px-8 py-7 text-2xl font-bold text-slate-700 transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 focus-visible:border-blue-500"
-                    >
+                        type="button"onClick={() => setIsIndustryOpen(!isIndustryOpen)}
+                        className="flex w-full items-center justify-between rounded-2xl border-2 border-slate-300 bg-white px-8 py-7 text-2xl font-bold text-slate-700 transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 focus-visible:border-blue-500">
                         <span>(선택)</span>
                         <ChevronDownIcon />
                     </button>
@@ -432,14 +404,14 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                                                 key={industry}
                                                 onClick={() => handleIndustrySelect(industry)}
                                                 className={`px-6 py-4 rounded-xl cursor-pointer text-xl flex items-center gap-4 transition-all hover:bg-slate-100 whitespace-nowrap
-                                                    ${index === 0 && colIndex === 0 ? 'bg-slate-100/80' : ''}
-                                                    ${isSelected ? 'text-[#1455FE]' : 'text-slate-500'}
+                                                    ${index === 0 && colIndex === 0 ? 'bg-slate-100/80': ''}
+                                                    ${isSelected ? 'text-[#1455FE]': 'text-slate-500'}
                                                 `}
                                             >
                                                 <div className={`w-7 h-7 rounded-md border-2 flex-shrink-0 flex items-center justify-center
-                                                    ${isSelected ? 'border-[#1455FE] bg-[#1455FE]' : 'border-slate-300'}
+                                                    ${isSelected ? 'border-[#1455FE] bg-[#1455FE]': 'border-slate-300'}
                                                 `}>
-                                                    {isSelected && <CheckIcon className="w-5 h-5 text-white" />}
+                                                    {isSelected && <CheckIcon className="w-5 h-5 text-white"/>}
                                                 </div>
                                                 <span className="whitespace-nowrap">{industry}</span>
                                             </div>
@@ -456,7 +428,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
                       <div key={industry} className="flex items-center gap-5 rounded-2xl bg-blue-50 px-8 py-5 text-2xl font-bold text-blue-600">
                         <span>{industry}</span>
                         <button onClick={() => removeIndustry(industry)} className="text-blue-600 transition hover:text-blue-700">
-                          <CloseIcon className="h-8 w-8" />
+                          <CloseIcon className="h-8 w-8"/>
                         </button>
                       </div>
                     ))}
@@ -466,9 +438,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
             <FormField label="기타 요청사항">
                 <textarea
                   rows={8}
-                  placeholder="다른 요청 사항이 있는 경우 자유롭게 입력해 주세요."
-                  className="w-full rounded-2xl border-2 border-slate-300 bg-white px-8 py-6 text-2xl text-slate-900 placeholder:text-slate-400 placeholder:text-xl resize-none min-h-[250px] transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 focus-visible:border-blue-500"
-                  value={additionalRequests}
+                  placeholder="다른 요청 사항이 있는 경우 자유롭게 입력해 주세요."className="w-full rounded-2xl border-2 border-slate-300 bg-white px-8 py-6 text-2xl text-slate-900 placeholder:text-slate-400 placeholder:text-xl resize-none min-h-[250px] transition-all hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/20 focus-visible:border-blue-500"value={additionalRequests}
                   onChange={(e) => setAdditionalRequests(e.target.value)}
                 />
             </FormField>
@@ -476,9 +446,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit })
 
           <div className="mt-24 pt-16 border-t-2 border-slate-200">
             <button
-              type="submit"
-              className="w-full rounded-3xl bg-gradient-to-r from-blue-500 to-blue-600 py-8 text-3xl font-black text-white shadow-xl transition-all hover:from-blue-600 hover:to-blue-700 hover:shadow-2xl transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30"
-            >
+              type="submit"className="w-full rounded-3xl bg-gradient-to-r from-blue-500 to-blue-600 py-8 text-3xl font-black text-white shadow-xl transition-all hover:from-blue-600 hover:to-blue-700 hover:shadow-2xl transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30">
               입력완료
             </button>
           </div>

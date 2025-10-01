@@ -41,24 +41,23 @@ const axiosInstance = axios.create({
 // Request interceptor to add auth token
 axiosInstance.interceptors.request.use(
   async (config) => {
-    console.log('📤 [Axios Debug] Preparing request to:', config.url);
-    console.log('📤 [Axios Debug] Base URL:', config.baseURL);
-    console.log('📤 [Axios Debug] Full URL:', config.baseURL + config.url);
+    console.log('[Axios Debug] Preparing request to:', config.url);
+    console.log('[Axios Debug] Base URL:', config.baseURL);
+    console.log('[Axios Debug] Full URL:', config.baseURL + config.url);
     
     // Skip auth for public endpoints
     if (isPublicEndpoint(config.url)) {
-      console.log('🔓 [Axios Debug] Public endpoint, skipping auth:', config.url);
+      console.log('[Axios Debug] Public endpoint, skipping auth:', config.url);
       return config;
     }
     
     try {
       // Get the current auth session
       const session = await fetchAuthSession();
-      console.log('🔐 [Axios Debug] Session fetched:', {
+      console.log('[Axios Debug] Session fetched:', {
         hasTokens: !!session.tokens,
         hasAccessToken: !!session.tokens?.accessToken,
-        tokenType: session.tokens?.accessToken ? 'Cognito' : 'none'
-      });
+        tokenType: session.tokens?.accessToken ? 'Cognito': 'none'});
       
       const accessToken = session.tokens?.accessToken;
       

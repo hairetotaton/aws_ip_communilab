@@ -5,16 +5,14 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command: >-
       psql "host=${DB_HOST} port=${DB_PORT:-5432} dbname=${DB_NAME} user=${DB_USER}
-      sslmode=${DB_SSLMODE:-require}" -f /db/migrations/001_initial_setup.sql
+      sslmode=${DB_SSLMODE:-require}"-f /db/migrations/001_initial_setup.sql
     environment:
       PGPASSWORD: ${DB_PASSWORD}
     volumes:
       - ./backend/database:/db:ro
     profiles:
       - migration
-    restart: "no"
-
-  backend:
+    restart: "no"backend:
     build:
       context: ./backend/api
       dockerfile: Dockerfile
@@ -26,8 +24,7 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: ${BACKEND_PORT:-8080}
     ports:
-      - "${EXPOSE_BACKEND_PORT:-3001}:${BACKEND_PORT:-8080}"
-    healthcheck:
+      - "${EXPOSE_BACKEND_PORT:-3001}:${BACKEND_PORT:-8080}"healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:${BACKEND_PORT:-8080}/health"]
       interval: 30s
       timeout: 10s
@@ -53,8 +50,7 @@ services:
     env_file:
       - .env
     ports:
-      - "${EXPOSE_FRONTEND_PORT:-8080}:80"
-    depends_on:
+      - "${EXPOSE_FRONTEND_PORT:-8080}:80"depends_on:
       backend:
         condition: service_healthy
     healthcheck:
@@ -73,8 +69,7 @@ services:
     container_name: communilab-portainer
     restart: unless-stopped
     ports:
-      - "${EXPOSE_PORTAINER_PORT:-9000}:9000"
-    volumes:
+      - "${EXPOSE_PORTAINER_PORT:-9000}:9000"volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - portainer_data:/data
     networks:

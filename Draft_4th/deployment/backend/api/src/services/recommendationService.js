@@ -29,16 +29,14 @@ const INDUSTRY_KEY_MAP = {
   '자동차/모빌리티/항공우주': 'pjt_auto',
   '외교/정치/국제관계/북한': 'pjt_politics',
   '배터리/전기화학/소재': 'pjt_battery',
-  '문화/엔터/미디어/스포츠': 'pjt_culture'
-};
+  '문화/엔터/미디어/스포츠': 'pjt_culture'};
 
 const PRIORITY_KEY_MAP = {
   '전문성(Expertise) : 주제 지식 및 전문 용어 이해도': 'expertise',
   '정확성(Accuracy) : 의미 전달 충실도, 발화 명료성': 'accuracy',
   '경력(Experience) : 주요 프로젝트 수행 경험': 'experience',
   '신뢰성(Reliability) : 협업 태도, 일정 준수 능력': 'reliability',
-  '타깃업계평가(Target Industry Fit) : 동종업계 이전 클라이언트의 피드백': 'targetFit'
-};
+  '타깃업계평가(Target Industry Fit) : 동종업계 이전 클라이언트의 피드백': 'targetFit'};
 
 const ATTRIBUTE_WEIGHT_RULES = {
   expertise: { base: 1, ranks: [3, 2.5, 2, 1.5, 1.2] },
@@ -74,7 +72,7 @@ const INTERPRETATION_KEYWORDS = {
 const REQUIREMENT_RULES = [
   {
     flag: 'hasMedicalExpertise',
-    keywords: ['간호사', 'registered nurse', ' rn ', '병원 상주', '의료 통역', 'medical license']
+    keywords: ['간호사', 'registered nurse', 'rn ', '병원 상주', '의료 통역', 'medical license']
   },
   {
     flag: 'hasLegalExperience',
@@ -171,7 +169,7 @@ function runLlmAttributeScoring(projectPayload = {}, interpreterPayloads = []) {
     }
 
     const bedrockFlag = (process.env.ENABLE_BEDROCK || '').toLowerCase();
-    if (bedrockFlag === 'false' || bedrockFlag === '0' || bedrockFlag === 'off') {
+    if (bedrockFlag === 'false'|| bedrockFlag === '0'|| bedrockFlag === 'off') {
       resolve({});
       return;
     }
@@ -273,7 +271,7 @@ function buildUnifiedProfileText(interpreter = {}) {
 
   const activeFlags = Object.entries(flags)
     .filter(([, value]) => Boolean(value))
-    .map(([key]) => key.replace(/^has/, '').replace(/([A-Z])/g, ' $1').trim());
+    .map(([key]) => key.replace(/^has/, '').replace(/([A-Z])/g, '$1').trim());
   if (activeFlags.length > 0) {
     append('전문성 플래그', activeFlags.join(', '), 300);
   }
@@ -291,7 +289,7 @@ function tokenize(text) {
   if (!text) return [];
   return text
     .toLowerCase()
-    .replace(/[^a-z0-9가-힣\s]/g, ' ')
+    .replace(/[^a-z0-9가-힣\s]/g, '')
     .split(/\s+/)
     .map((token) => token.trim())
     .filter((token) => token.length >= 2);
@@ -323,16 +321,16 @@ function ratingToScore(rating) {
 
 function toNormalizedArray(value) {
   if (Array.isArray(value)) {
-    return value.filter((item) => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim());
+    return value.filter((item) => typeof item === 'string'&& item.trim().length > 0).map((item) => item.trim());
   }
-  if (typeof value === 'string' && value.trim().length > 0) {
+  if (typeof value === 'string'&& value.trim().length > 0) {
     return [value.trim()];
   }
   return [];
 }
 
 function extractRequiredFlags(additionalRequests = '') {
-  if (typeof additionalRequests !== 'string' || additionalRequests.trim().length === 0) {
+  if (typeof additionalRequests !== 'string'|| additionalRequests.trim().length === 0) {
     return [];
   }
   const lower = additionalRequests.toLowerCase();
@@ -369,7 +367,7 @@ function createInterpreterProfiles(rawData) {
       comlabFeedbackText = '',
     } = interpreter;
 
-    const combinedText = `${profileText}\n${specializationTags.join(' ')}`;
+    const combinedText = `${profileText}\n${specializationTags.join('')}`;
     const tokens = tokenize(combinedText);
     const freq = buildFrequency(tokens);
 
@@ -386,7 +384,7 @@ function createInterpreterProfiles(rawData) {
     }
 
     Object.entries(interpreter.industryTokenMap || {}).forEach(([key, value]) => {
-      const numericValue = typeof value === 'number' ? value : parseFloat(value || '0');
+      const numericValue = typeof value === 'number'? value : parseFloat(value || '0');
       if (!Number.isFinite(numericValue)) return;
       if (!maxIndustryValueByKey[key] || numericValue > maxIndustryValueByKey[key]) {
         maxIndustryValueByKey[key] = numericValue;
@@ -400,7 +398,7 @@ function createInterpreterProfiles(rawData) {
       experienceLength,
       workExperienceYears: Number(workExperienceYears) || 0,
       industrySummary: Array.isArray(industryClientSummary) ? industryClientSummary : [],
-      flags: typeof flags === 'object' && flags !== null ? flags : {},
+      flags: typeof flags === 'object'&& flags !== null ? flags : {},
       summaries: {
         work: workExperienceSummary,
         certification: certificationSummary,
@@ -424,7 +422,7 @@ const rawInterpreters = loadInterpreterData();
 const { profiles: interpreterProfiles, stats } = createInterpreterProfiles(rawInterpreters);
 
 function resolveIndustryKey(industry) {
-  if (typeof industry !== 'string' || industry.trim().length === 0) {
+  if (typeof industry !== 'string'|| industry.trim().length === 0) {
     return null;
   }
   return (
@@ -440,7 +438,7 @@ function extractIndustryMatches(interpreter, selectedIndustries = []) {
     const industryKey = resolveIndustryKey(industry);
     if (!industryKey) return;
     const rawValue = interpreter.industryTokenMap?.[industryKey];
-    const numericValue = typeof rawValue === 'number' ? rawValue : parseFloat(rawValue || '0');
+    const numericValue = typeof rawValue === 'number'? rawValue : parseFloat(rawValue || '0');
     if (!Number.isFinite(numericValue)) return;
     const normalized = numericValue / (stats.maxIndustryValueByKey[industryKey] || 1);
     if (normalized > 0) {
@@ -492,7 +490,7 @@ function matchByKeywords(text, keywords = []) {
 }
 
 function countLanguageMatches(interpreter, languages = []) {
-  const text = `${interpreter.profileText} ${interpreter.specializationTags.join(' ')}`;
+  const text = `${interpreter.profileText} ${interpreter.specializationTags.join('')}`;
   const matches = [];
   languages.forEach((language) => {
     const synonyms = LANGUAGE_KEYWORDS[language] || [language];
@@ -504,7 +502,7 @@ function countLanguageMatches(interpreter, languages = []) {
 }
 
 function countTypeMatches(interpreter, interpretationTypes = []) {
-  const text = `${interpreter.profileText} ${interpreter.specializationTags.join(' ')}`;
+  const text = `${interpreter.profileText} ${interpreter.specializationTags.join('')}`;
   const matches = [];
   interpretationTypes.forEach((type) => {
     const synonyms = INTERPRETATION_KEYWORDS[type] || [type];
@@ -535,14 +533,14 @@ async function recommendInterpreters(payload = {}) {
 
   const queryText = [
     eventType,
-    normalizedIndustries.join(' '),
-    normalizedInterpretationTypes.join(' '),
-    normalizedLanguages.join(' '),
-    normalizedPriorities.join(' '),
+    normalizedIndustries.join(''),
+    normalizedInterpretationTypes.join(''),
+    normalizedLanguages.join(''),
+    normalizedPriorities.join(''),
     additionalRequests
   ]
     .filter(Boolean)
-    .join(' ');
+    .join('');
 
   const queryTokens = tokenize(queryText);
   const queryFreq = buildFrequency(queryTokens);
@@ -589,16 +587,16 @@ async function recommendInterpreters(payload = {}) {
 
   const candidateTalentIds = candidates
     .map((interpreter) => interpreter.talentId)
-    .filter((talentId) => typeof talentId === 'string' && talentId.trim().length > 0);
+    .filter((talentId) => typeof talentId === 'string'&& talentId.trim().length > 0);
 
   const embeddingQuerySegments = [];
   if (normalizedPriorities.length > 0) {
-    embeddingQuerySegments.push(normalizedPriorities.join(' -> '));
+    embeddingQuerySegments.push(normalizedPriorities.join('-> '));
   }
   if (additionalRequests) {
     embeddingQuerySegments.push(additionalRequests);
   }
-  const embeddingQueryText = embeddingQuerySegments.join(' | ') || queryText;
+  const embeddingQueryText = embeddingQuerySegments.join('| ') || queryText;
 
   let faissScores = {};
   try {
@@ -774,12 +772,12 @@ async function recommendInterpreters(payload = {}) {
     if (requiredFlags.length > 0) {
       const satisfiedFlags = requiredFlags
         .filter((flag) => item.interpreter.flags?.[flag])
-        .map((flag) => flag.replace(/^has/, '').replace(/([A-Z])/g, ' $1').trim());
+        .map((flag) => flag.replace(/^has/, '').replace(/([A-Z])/g, '$1').trim());
       if (satisfiedFlags.length > 0) {
         reasonLines.push(`요구 전문성 충족: ${satisfiedFlags.join(', ')}`);
       }
     }
-    const llmReasonValues = Object.values(explanations).filter((text) => typeof text === 'string' && text.trim().length > 0);
+    const llmReasonValues = Object.values(explanations).filter((text) => typeof text === 'string'&& text.trim().length > 0);
     if (llmReasonValues.length > 0) {
       reasonLines.push(...llmReasonValues);
     }

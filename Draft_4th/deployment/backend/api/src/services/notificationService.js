@@ -29,25 +29,24 @@ const buildClientNotification = (client) => {
     `등록일: ${client.createdAt ? new Date(client.createdAt).toISOString() : new Date().toISOString()}`,
     '',
     '관리자 대시보드에서 상세 정보를 확인해 주세요.',
-    ''
-  ];
+    ''];
 
   return {
-    Subject: { Data: subject, Charset: 'UTF-8' },
+    Subject: { Data: subject, Charset: 'UTF-8'},
     Body: {
-      Text: { Data: bodyLines.join('\n'), Charset: 'UTF-8' }
+      Text: { Data: bodyLines.join('\n'), Charset: 'UTF-8'}
     }
   };
 };
 
 async function sendNewClientNotification(client) {
   if (!ALERT_EMAIL_SENDER) {
-    console.warn('📭 ALERT_EMAIL_SENDER 환경 변수가 설정되지 않아 이메일을 전송하지 않습니다.');
+    console.warn('ALERT_EMAIL_SENDER 환경 변수가 설정되지 않아 이메일을 전송하지 않습니다.');
     return;
   }
 
   if (!ALERT_EMAIL_RECIPIENT) {
-    console.warn('📭 ALERT_EMAIL_RECIPIENT 환경 변수가 설정되지 않아 이메일을 전송하지 않습니다.');
+    console.warn('ALERT_EMAIL_RECIPIENT 환경 변수가 설정되지 않아 이메일을 전송하지 않습니다.');
     return;
   }
 
@@ -62,9 +61,9 @@ async function sendNewClientNotification(client) {
     });
 
     await getSesClient().send(command);
-    console.log(`📧 새 의뢰인 알림 이메일을 ${ALERT_EMAIL_RECIPIENT} 로 전송했습니다.`);
+    console.log(` 새 의뢰인 알림 이메일을 ${ALERT_EMAIL_RECIPIENT} 로 전송했습니다.`);
   } catch (error) {
-    console.error('📧 새 의뢰인 알림 이메일 전송 실패:', error);
+    console.error('새 의뢰인 알림 이메일 전송 실패:', error);
   }
 }
 

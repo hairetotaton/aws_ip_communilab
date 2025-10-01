@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Generate interpreter recommendation reports via AWS Bedrock Claude."""
-
-from __future__ import annotations
+"""Generate interpreter recommendation reports via AWS Bedrock Claude."""from __future__ import annotations
 
 import json
 import math
@@ -33,9 +31,7 @@ bedrock = boto3.client("bedrock-runtime", region_name=REGION)
 class OllamaEmbeddings:
     def __init__(self, model: str = OLLAMA_MODEL, host: str = OLLAMA_HOST) -> None:
         self.model = model
-        self.url = f"{host}/api/embeddings"
-
-    def embed(self, text: str) -> List[float]:
+        self.url = f"{host}/api/embeddings"def embed(self, text: str) -> List[float]:
         payload = {"model": self.model, "prompt": text}
         try:
             response = requests.post(self.url, json=payload, timeout=30)
@@ -115,7 +111,7 @@ def _get_interpreter_embedding(talent_id: str) -> List[float]:
         _INTERPRETER_EMBEDDINGS[talent_id] = []
         return []
 
-    joined = " ".join(corpus[:10])
+    joined = "".join(corpus[:10])
     embedding = EMBEDDING_CLIENT.embed(joined)
     _INTERPRETER_EMBEDDINGS[talent_id] = embedding
     return embedding
@@ -144,11 +140,11 @@ def _get_top_chunks(talent_id: str, project_vector: List[float], top_k: int = 2)
 def _compose_project_text(project: Dict[str, Any]) -> str:
     parts = [
         project.get("eventType"),
-        " ".join(project.get("industries", [])),
-        " ".join(project.get("languages", [])),
+        "".join(project.get("industries", [])),
+        "".join(project.get("languages", [])),
         project.get("additionalRequests"),
     ]
-    return " ".join(filter(None, parts))
+    return "".join(filter(None, parts))
 
 
 def _build_vector_summary(
@@ -240,8 +236,7 @@ def _invoke_claude(prompt: str, max_tokens: int = 15000) -> str:
     return payload["content"][0]["text"].strip()
 
 
-REPORT_INSTRUCTIONS = """
-당신은 통역사 평가 전문가이자 전문 보고서 작성가입니다. 입력된 정보를 바탕으로
+REPORT_INSTRUCTIONS = """당신은 통역사 평가 전문가이자 전문 보고서 작성가입니다. 입력된 정보를 바탕으로
 아래 형식을 정확히 따르는 JSON 객체를 반환하세요. 다른 말이나 설명을 덧붙이지 말고,
 JSON만 출력해야 합니다.
 
@@ -255,8 +250,7 @@ JSON 형식은 다음과 같습니다:
     "reliability": "4. 신뢰성 (Reliability) 분석: ...",
     "target": "5. 타깃업계평가 (Target Industry Fit): ...",
     "recommendation": "6. 추천 의견: ...",
-    "overall": "7. 종합 평가: ..."
-  },
+    "overall": "7. 종합 평가: ..."},
   "scores": {
     "expertise": 0-100 정수,
     "accuracy": 0-100 정수,
@@ -272,10 +266,7 @@ JSON 형식은 다음과 같습니다:
 2. 모든 문장은 간접화법으로 작성하고 3문장 이내로 유지하세요.
 3. 점수는 반드시 0에서 100 사이의 정수로 제공하세요.
 4. overview 배열에는 세 문장을 넣고, 보고서 목적, 추천 순위, 평가 요약을 포함하세요.
-"""
-
-
-def _build_prompt(
+"""def _build_prompt(
     interpreter: InterpreterReportInput,
     project: Dict[str, Any],
     is_primary: bool,
@@ -291,7 +282,7 @@ def _build_prompt(
 
     interpreter_info = {
         "name": interpreter.name,
-        "rank": "1순위" if is_primary else "2순위",
+        "rank": "1순위"if is_primary else "2순위",
         "clientFeedback": interpreter.client_feedback,
         "comlabFeedback": interpreter.comlab_feedback,
         "industries": interpreter.industries,
@@ -304,10 +295,8 @@ def _build_prompt(
 
     return (
         REPORT_INSTRUCTIONS
-        + "\n\n=== 프로젝트 정보 ===\n"
-        + json.dumps(project_info, ensure_ascii=False, indent=2)
-        + "\n\n=== 통역사 정보 ===\n"
-        + json.dumps(interpreter_info, ensure_ascii=False, indent=2)
+        + "\n\n=== 프로젝트 정보 ===\n"+ json.dumps(project_info, ensure_ascii=False, indent=2)
+        + "\n\n=== 통역사 정보 ===\n"+ json.dumps(interpreter_info, ensure_ascii=False, indent=2)
     )
 
 
@@ -361,7 +350,7 @@ def _format_response(payload: Dict[str, Any]) -> Dict[str, Any]:
             llm_raw = _invoke_claude(prompt)
             llm_response = json.loads(llm_raw)
         except Exception as error:  # noqa: BLE001
-            print(f"[LLM Warning] {error}\n응답: {llm_raw if 'llm_raw' in locals() else 'N/A'}")
+            print(f"[LLM Warning] {error}\n응답: {llm_raw if 'llm_raw'in locals() else 'N/A'}")
             llm_response = {
                 "overview": [
                     "본 보고서는 프로젝트 실행을 위한 최적의 통역사를 추천하기 위해 작성되었다.",
@@ -426,9 +415,7 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
     generated_at = report_bundle.get("generatedAt") or datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
 
     if not reports:
-        return "<!DOCTYPE html><html lang=\"ko\"><head><meta charset=\"UTF-8\" /><title>추천 보고서</title></head><body><h1>추천 결과가 없습니다.</h1></body></html>"
-
-    def sentences_to_html_lines(sentences: List[str]) -> str:
+        return "<!DOCTYPE html><html lang=\"ko\"><head><meta charset=\"UTF-8\"/><title>추천 보고서</title></head><body><h1>추천 결과가 없습니다.</h1></body></html>"def sentences_to_html_lines(sentences: List[str]) -> str:
         return "<br>".join(escape(sentence) for sentence in sentences if sentence)
 
     def sections_to_html(sections: Dict[str, str]) -> str:
@@ -470,28 +457,17 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
     }
 
     primary_overview_html = sentences_to_html_lines(primary.get("overview", []))
-    primary_sections_html = sections_to_html(primary.get("sections", {})) or "데이터가 없습니다."
-
-    if secondary:
-        secondary_sections_html = sections_to_html(secondary.get("sections", {})) or "데이터가 없습니다."
-        secondary_overview_html = sentences_to_html_lines(secondary.get("overview", []))
+    primary_sections_html = sections_to_html(primary.get("sections", {})) or "데이터가 없습니다."if secondary:
+        secondary_sections_html = sections_to_html(secondary.get("sections", {})) or "데이터가 없습니다."secondary_overview_html = sentences_to_html_lines(secondary.get("overview", []))
     else:
-        secondary_sections_html = "추천할 추가 통역사가 없습니다."
-        secondary_overview_html = ""
-
-    project_title = escape(project.get("eventType") or "프로젝트")
+        secondary_sections_html = "추천할 추가 통역사가 없습니다."secondary_overview_html = ""project_title = escape(project.get("eventType") or "프로젝트")
     project_industries = ", ".join(project.get("industries", []))
     project_languages = ", ".join(project.get("languages", []))
-    project_summary = " · ".join(filter(None, [project_industries, project_languages]))
+    project_summary = "· ".join(filter(None, [project_industries, project_languages]))
 
-    subtitle = f"{project_title} - {escape(project_summary)}" if project_summary else project_title
+    subtitle = f"{project_title} - {escape(project_summary)}"if project_summary else project_title
     primary_name = escape(primary.get("interpreterName", "1순위 추천 통역사"))
-    secondary_name = escape(secondary.get("interpreterName", "2순위 추천 통역사")) if secondary else ""
-
-    primary_dataset = ""
-    secondary_dataset = ""
-
-    metric_definitions = [
+    secondary_name = escape(secondary.get("interpreterName", "2순위 추천 통역사")) if secondary else ""primary_dataset = ""secondary_dataset = ""metric_definitions = [
         {
             "key": "technical_expertise",
             "label": "전문성 (Expertise)",
@@ -525,9 +501,7 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
         for definition in metric_definitions:
             if any(token.lower() in lowered for token in definition["tokens"]):
                 return definition["key"]
-        return ""
-
-    priority_items = project.get("priorities") or []
+        return ""priority_items = project.get("priorities") or []
 
     ordered_metric_keys: List[str] = []
     for item in priority_items:
@@ -539,39 +513,26 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
         if definition["key"] not in ordered_metric_keys:
             ordered_metric_keys.append(definition["key"])
 
-    metric_labels_js = "[" + ", ".join(
-        f"'{metrics_by_key[key]['label']}'" for key in ordered_metric_keys
-    ) + "]"
-
-    evaluation_categories_html = (
-        "<ul class=\"priority-list\">"
-        + "".join(
-            f"<li>{escape(item)}</li>" for item in priority_items
+    metric_labels_js = "["+ ", ".join(
+        f"'{metrics_by_key[key]['label']}'"for key in ordered_metric_keys
+    ) + "]"evaluation_categories_html = (
+        "<ul class=\"priority-list\">"+ "".join(
+            f"<li>{escape(item)}</li>"for item in priority_items
         )
-        + "</ul>"
-        if priority_items
+        + "</ul>"if priority_items
         else (
-            "<ul class=\"priority-list\">"
-            + "".join(
-                f"<li>{definition['label']}</li>" for definition in metric_definitions
+            "<ul class=\"priority-list\">"+ "".join(
+                f"<li>{definition['label']}</li>"for definition in metric_definitions
             )
-            + "</ul>"
-        )
+            + "</ul>")
     )
 
-    primary_dataset = f"{{\n                        label: '{primary_name} (1순위)',\n                        data: [{radar_values(primary_scores, ordered_metric_keys)}],\n                        backgroundColor: 'rgba(85, 132, 255, 0.22)',\n                        borderColor: '#5584FF',\n                        borderWidth: 2,\n                        pointBackgroundColor: '#5584FF',\n                        pointBorderColor: '#fff',\n                        pointHoverBackgroundColor: '#fff',\n                        pointHoverBorderColor: '#5584FF'\n                    }}"
-
-    if secondary:
-        secondary_dataset = (",") + f"\n                    {{\n                        label: '{secondary_name} (2순위)',\n                        data: [{radar_values(secondary_scores, ordered_metric_keys)}],\n                        backgroundColor: 'rgba(244, 186, 26, 0.3)',\n                        borderColor: '#F4BA1A',\n                        borderWidth: 2,\n                        pointBackgroundColor: '#F4BA1A',\n                        pointBorderColor: '#fff',\n                        pointHoverBackgroundColor: '#fff',\n                        pointHoverBorderColor: '#F4BA1A'\n                    }}"
-    else:
-        secondary_dataset = ""
-
-    header_cells = ["<th>평가 항목</th>", f"<th>{primary_name}</th>"]
+    primary_dataset = f"{{\n                        label: '{primary_name} (1순위)',\n                        data: [{radar_values(primary_scores, ordered_metric_keys)}],\n                        backgroundColor: 'rgba(85, 132, 255, 0.22)',\n                        borderColor: '#5584FF',\n                        borderWidth: 2,\n                        pointBackgroundColor: '#5584FF',\n                        pointBorderColor: '#fff',\n                        pointHoverBackgroundColor: '#fff',\n                        pointHoverBorderColor: '#5584FF'\n                    }}"if secondary:
+        secondary_dataset = (",") + f"\n                    {{\n                        label: '{secondary_name} (2순위)',\n                        data: [{radar_values(secondary_scores, ordered_metric_keys)}],\n                        backgroundColor: 'rgba(244, 186, 26, 0.3)',\n                        borderColor: '#F4BA1A',\n                        borderWidth: 2,\n                        pointBackgroundColor: '#F4BA1A',\n                        pointBorderColor: '#fff',\n                        pointHoverBackgroundColor: '#fff',\n                        pointHoverBorderColor: '#F4BA1A'\n                    }}"else:
+        secondary_dataset = ""header_cells = ["<th>평가 항목</th>", f"<th>{primary_name}</th>"]
     if secondary:
         header_cells.append(f"<th>{secondary_name}</th>")
-    header_row = "<tr>" + "".join(header_cells) + "</tr>"
-
-    comparison_rows: List[str] = []
+    header_row = "<tr>"+ "".join(header_cells) + "</tr>"comparison_rows: List[str] = []
     for metric_key in ordered_metric_keys:
         label = metrics_by_key[metric_key]["label"]
         row_cells = [
@@ -580,44 +541,31 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
         ]
         if secondary:
             row_cells.append(
-                f"<td class=\"score-cell\">{secondary_scores[metric_key]}</td>"
-            )
-        comparison_rows.append("<tr>" + "".join(row_cells) + "</tr>")
+                f"<td class=\"score-cell\">{secondary_scores[metric_key]}</td>")
+        comparison_rows.append("<tr>"+ "".join(row_cells) + "</tr>")
 
     comparison_rows.append(
-        "<tr><td><strong>종합 점수</strong></td>"
-        f"<td class=\"score-cell\"><strong>{primary_scores['overall_score']}</strong></td>"
-        + (
-            f"<td class=\"score-cell\"><strong>{secondary_scores['overall_score']}</strong></td>"
-            if secondary
-            else ""
-        )
-        + "</tr>"
-    )
+        "<tr><td><strong>종합 점수</strong></td>"f"<td class=\"score-cell\"><strong>{primary_scores['overall_score']}</strong></td>"+ (
+            f"<td class=\"score-cell\"><strong>{secondary_scores['overall_score']}</strong></td>"if secondary
+            else "")
+        + "</tr>")
 
     comparison_table_html = (
-        "<table class=\"comparison-table\">" + header_row + "".join(comparison_rows) + "</table>"
-    )
+        "<table class=\"comparison-table\">"+ header_row + "".join(comparison_rows) + "</table>")
 
     def build_score_rows(score_dict: Dict[str, int]) -> str:
         rows: List[str] = []
         for metric_key in ordered_metric_keys:
             label = metrics_by_key[metric_key]["label"]
             rows.append(
-                f"<tr><td>{label}</td><td class=\"score-cell\">{score_dict[metric_key]}</td></tr>"
-            )
+                f"<tr><td>{label}</td><td class=\"score-cell\">{score_dict[metric_key]}</td></tr>")
         rows.append(
-            f"<tr><td><strong>종합 점수</strong></td><td class=\"score-cell\"><strong>{score_dict['overall_score']}</strong></td></tr>"
-        )
+            f"<tr><td><strong>종합 점수</strong></td><td class=\"score-cell\"><strong>{score_dict['overall_score']}</strong></td></tr>")
         return "".join(rows)
 
     primary_score_table_rows = build_score_rows(primary_scores)
-    secondary_score_table_rows = build_score_rows(secondary_scores) if secondary else ""
-
-    secondary_chart_section = ""
-    if secondary:
-        secondary_chart_section = f"""
-        <div class=\"section\">
+    secondary_score_table_rows = build_score_rows(secondary_scores) if secondary else ""secondary_chart_section = ""if secondary:
+        secondary_chart_section = f"""<div class=\"section\">
             <div class=\"recommendation-header\">
                 <span class=\"rank-badge secondary\">2</span>
                 <h2 class=\"recommendation-title secondary\">{secondary_name} 평가</h2>
@@ -640,12 +588,8 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
                 </div>
             </div>
         </div>
-        """
-
-    secondary_radar_dataset = ""
-    if secondary:
-        secondary_radar_dataset = f"""
-        const secondarySkillsCtx = document.getElementById('secondarySkillsRadarChart').getContext('2d');
+        """secondary_radar_dataset = ""if secondary:
+        secondary_radar_dataset = f"""const secondarySkillsCtx = document.getElementById('secondarySkillsRadarChart').getContext('2d');
         new Chart(secondarySkillsCtx, {{
             type: 'radar',
             data: {{
@@ -659,8 +603,7 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
                     pointBackgroundColor: '#F4BA1A',
                     pointBorderColor: '#fff',
                     pointHoverBackgroundColor: '#fff',
-                    pointHoverBorderColor: '#F4BA1A'
-                }}]
+                    pointHoverBorderColor: '#F4BA1A'}}]
             }},
             options: {{
                 responsive: false,
@@ -673,16 +616,14 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
                         ticks: {{ stepSize: 20 }}
                     }}
                 }},
-                plugins: {{ legend: {{ position: 'top' }} }}
+                plugins: {{ legend: {{ position: 'top'}} }}
             }}
         }});
-        """
-
-    html_content = f"""<!DOCTYPE html>
+        """html_content = f"""<!DOCTYPE html>
 <html lang=\"ko\">
 <head>
-    <meta charset=\"UTF-8\" />
-    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />
+    <meta charset=\"UTF-8\"/>
+    <meta name=\"viewport\"content=\"width=device-width, initial-scale=1.0\"/>
     <title>핵심인력 추천 보고서: 역량비교 분석(MVP)</title>
     <script src=\"https://cdn.jsdelivr.net/npm/chart.js\"></script>
     <style>
@@ -986,8 +927,7 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
                     pointBackgroundColor: 'rgba(102, 126, 234, 1)',
                     pointBorderColor: '#fff',
                     pointHoverBackgroundColor: '#fff',
-                    pointHoverBorderColor: 'rgba(102, 126, 234, 1)'
-                }}]
+                    pointHoverBorderColor: 'rgba(102, 126, 234, 1)'}}]
             }},
             options: {{
                 responsive: false,
@@ -1000,7 +940,7 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
                         ticks: {{ stepSize: 20 }}
                     }}
                 }},
-                plugins: {{ legend: {{ position: 'top' }} }}
+                plugins: {{ legend: {{ position: 'top'}} }}
             }}
         }});
 
@@ -1027,15 +967,13 @@ def _render_html(report_bundle: Dict[str, Any]) -> str:
                     }}
                 }},
                 plugins: {{
-                    legend: {{ position: 'top' }}
+                    legend: {{ position: 'top'}}
                 }}
             }}
         }});
     </script>
 </body>
-</html>"""
-
-    return html_content
+</html>"""return html_content
 
 
 def main() -> None:

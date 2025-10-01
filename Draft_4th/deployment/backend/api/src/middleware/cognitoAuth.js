@@ -13,7 +13,7 @@ const REGION = process.env.AWS_REGION || 'us-east-1';
 // Create the verifier instance
 const verifier = CognitoJwtVerifier.create({
   userPoolId: USER_POOL_ID,
-  tokenUse: 'access', // Use 'access' token for API authorization
+  tokenUse: 'access', // Use 'access'token for API authorization
   clientId: CLIENT_ID,
 });
 
@@ -29,26 +29,23 @@ const verifyCognitoToken = async (req, res, next) => {
     if (!authHeader) {
       return res.status(401).json({
         success: false,
-        message: 'No authorization token provided'
-      });
+        message: 'No authorization token provided'});
     }
 
     // Check for Bearer token format
     if (!authHeader.startsWith('Bearer ')) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid token format. Use Bearer token'
-      });
+        message: 'Invalid token format. Use Bearer token'});
     }
 
     // Extract the token
-    const token = authHeader.substring(7); // Remove 'Bearer ' prefix
+    const token = authHeader.substring(7); // Remove 'Bearer 'prefix
     
     if (!token) {
       return res.status(401).json({
         success: false,
-        message: 'Token is missing'
-      });
+        message: 'Token is missing'});
     }
 
     // Verify the token with Cognito
@@ -77,28 +74,24 @@ const verifyCognitoToken = async (req, res, next) => {
       return res.status(401).json({
         success: false,
         message: 'Token has expired',
-        code: 'TOKEN_EXPIRED'
-      });
+        code: 'TOKEN_EXPIRED'});
     } else if (error.name === 'JwtNotValidError') {
       return res.status(401).json({
         success: false,
         message: 'Invalid token',
-        code: 'INVALID_TOKEN'
-      });
+        code: 'INVALID_TOKEN'});
     } else if (error.name === 'JwtParseError') {
       return res.status(401).json({
         success: false,
         message: 'Malformed token',
-        code: 'MALFORMED_TOKEN'
-      });
+        code: 'MALFORMED_TOKEN'});
     }
     
     // Generic error response
     return res.status(401).json({
       success: false,
       message: 'Authentication failed',
-      code: 'AUTH_FAILED'
-    });
+      code: 'AUTH_FAILED'});
   }
 };
 
@@ -110,16 +103,14 @@ const requireAdmin = (req, res, next) => {
   if (!req.user) {
     return res.status(401).json({
       success: false,
-      message: 'Authentication required'
-    });
+      message: 'Authentication required'});
   }
 
   if (!req.user.isAdmin) {
     return res.status(403).json({
       success: false,
       message: 'Admin privileges required',
-      code: 'INSUFFICIENT_PRIVILEGES'
-    });
+      code: 'INSUFFICIENT_PRIVILEGES'});
   }
 
   next();
@@ -135,8 +126,7 @@ const verifyIdToken = async (req, res, next) => {
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return res.status(401).json({
         success: false,
-        message: 'No authorization token provided'
-      });
+        message: 'No authorization token provided'});
     }
 
     const token = authHeader.substring(7);
@@ -144,7 +134,7 @@ const verifyIdToken = async (req, res, next) => {
     // Create a verifier for ID tokens
     const idTokenVerifier = CognitoJwtVerifier.create({
       userPoolId: USER_POOL_ID,
-      tokenUse: 'id', // Use 'id' token for user identity
+      tokenUse: 'id', // Use 'id'token for user identity
       clientId: CLIENT_ID,
     });
     
@@ -167,8 +157,7 @@ const verifyIdToken = async (req, res, next) => {
     
     return res.status(401).json({
       success: false,
-      message: 'Invalid ID token'
-    });
+      message: 'Invalid ID token'});
   }
 };
 

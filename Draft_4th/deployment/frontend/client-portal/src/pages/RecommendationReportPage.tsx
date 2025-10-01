@@ -24,14 +24,12 @@ const RecommendationReportPage: React.FC<RecommendationReportPageProps> = ({
           <p className="text-slate-600 mb-8">생성된 보고서 링크가 만료되었거나 잘못된 요청입니다. 다시 시도해주세요.</p>
           <div className="flex flex-wrap justify-center gap-4">
             <button
-              className="px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold shadow hover:bg-blue-500"
-              onClick={onBackToProject}
+              className="px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold shadow hover:bg-blue-500"onClick={onBackToProject}
             >
               프로젝트 정보 다시 입력
             </button>
             <button
-              className="px-6 py-3 rounded-xl bg-slate-200 text-slate-700 font-semibold shadow hover:bg-slate-300"
-              onClick={onRestart}
+              className="px-6 py-3 rounded-xl bg-slate-200 text-slate-700 font-semibold shadow hover:bg-slate-300"onClick={onRestart}
             >
               처음으로 돌아가기
             </button>
@@ -68,20 +66,17 @@ const RecommendationReportPage: React.FC<RecommendationReportPageProps> = ({
 
             <div className="mt-auto flex flex-col gap-3">
               <button
-                className="w-full px-4 py-3 rounded-xl bg-indigo-500 text-white font-semibold shadow hover:bg-indigo-400"
-                onClick={() => window.open(reportUrl, '_blank', 'noopener,noreferrer')}
+                className="w-full px-4 py-3 rounded-xl bg-indigo-500 text-white font-semibold shadow hover:bg-indigo-400"onClick={() => window.open(reportUrl, '_blank', 'noopener,noreferrer')}
               >
                 새 창에서 보고서 열기
               </button>
               <button
-                className="w-full px-4 py-3 rounded-xl bg-slate-200 text-slate-700 font-semibold shadow hover:bg-slate-300"
-                onClick={onBackToProject}
+                className="w-full px-4 py-3 rounded-xl bg-slate-200 text-slate-700 font-semibold shadow hover:bg-slate-300"onClick={onBackToProject}
               >
                 프로젝트 정보 수정
               </button>
               <button
-                className="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50"
-                onClick={onRestart}
+                className="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50"onClick={onRestart}
               >
                 처음으로 돌아가기
               </button>
@@ -90,11 +85,8 @@ const RecommendationReportPage: React.FC<RecommendationReportPageProps> = ({
 
           <div className="relative flex flex-col bg-white min-h-[70vh]">
             <iframe
-              title="추천 보고서 미리보기"
-              src={reportUrl}
-              className="h-full w-full flex-1 border-0"
-              sandbox="allow-same-origin allow-scripts allow-popups"
-            />
+              title="추천 보고서 미리보기"src={reportUrl}
+              className="h-full w-full flex-1 border-0"sandbox="allow-same-origin allow-scripts allow-popups"/>
           </div>
         </section>
       </div>

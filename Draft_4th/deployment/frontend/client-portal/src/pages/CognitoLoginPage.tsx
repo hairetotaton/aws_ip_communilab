@@ -12,7 +12,7 @@ const CognitoLoginPage: React.FC = () => {
   const [mfaCode, setMfaCode] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [authStep, setAuthStep] = useState<'login' | 'newPassword' | 'mfa'>('login');
+  const [authStep, setAuthStep] = useState<'login'| 'newPassword'| 'mfa'>('login');
   
   const navigate = useNavigate();
   const location = useLocation();
@@ -133,43 +133,32 @@ const CognitoLoginPage: React.FC = () => {
             )}
             
             <InputField
-              id="username"
-              label="아이디 또는 이메일"
-              type="text"
-              value={username}
+              id="username"label="아이디 또는 이메일"type="text"value={username}
               onChange={setUsername}
               required
-              placeholder="관리자 아이디 또는 이메일 입력"
-              disabled={isLoading}
+              placeholder="관리자 아이디 또는 이메일 입력"disabled={isLoading}
             />
             
             <InputField
-              id="password"
-              label="비밀번호"
-              type="password"
-              value={password}
+              id="password"label="비밀번호"type="password"value={password}
               onChange={setPassword}
               required
-              placeholder="비밀번호 입력"
-              disabled={isLoading}
+              placeholder="비밀번호 입력"disabled={isLoading}
             />
             
             <button 
-              type="submit" 
-              className="login-button"
-              disabled={isLoading}
+              type="submit"className="login-button"disabled={isLoading}
             >
               {isLoading ? (
                 <span className="loading-spinner">로그인 중...</span>
               ) : (
-                '로그인'
-              )}
+                '로그인')}
             </button>
           </form>
           
           <div className="login-footer">
             <p className="security-notice">
-              🔐 AWS Cognito 보안 인증 사용
+               AWS Cognito 보안 인증 사용
             </p>
             <p className="copyright">© 2025 CommuniLab. All rights reserved.</p>
           </div>
@@ -196,25 +185,17 @@ const CognitoLoginPage: React.FC = () => {
             )}
             
             <InputField
-              id="newPassword"
-              label="새 비밀번호"
-              type="password"
-              value={newPassword}
+              id="newPassword"label="새 비밀번호"type="password"value={newPassword}
               onChange={setNewPassword}
               required
-              placeholder="새 비밀번호 입력 (최소 8자)"
-              disabled={isLoading}
+              placeholder="새 비밀번호 입력 (최소 8자)"disabled={isLoading}
             />
             
             <InputField
-              id="confirmPassword"
-              label="새 비밀번호 확인"
-              type="password"
-              value={confirmPassword}
+              id="confirmPassword"label="새 비밀번호 확인"type="password"value={confirmPassword}
               onChange={setConfirmPassword}
               required
-              placeholder="새 비밀번호 다시 입력"
-              disabled={isLoading}
+              placeholder="새 비밀번호 다시 입력"disabled={isLoading}
             />
             
             <div className="password-requirements">
@@ -229,15 +210,12 @@ const CognitoLoginPage: React.FC = () => {
             </div>
             
             <button 
-              type="submit" 
-              className="login-button"
-              disabled={isLoading}
+              type="submit"className="login-button"disabled={isLoading}
             >
               {isLoading ? (
                 <span className="loading-spinner">설정 중...</span>
               ) : (
-                '비밀번호 설정'
-              )}
+                '비밀번호 설정')}
             </button>
           </form>
         </div>
@@ -263,34 +241,24 @@ const CognitoLoginPage: React.FC = () => {
             )}
             
             <InputField
-              id="mfaCode"
-              label="인증 코드"
-              type="text"
-              value={mfaCode}
+              id="mfaCode"label="인증 코드"type="text"value={mfaCode}
               onChange={setMfaCode}
               required
-              placeholder="6자리 코드 입력"
-              maxLength={6}
-              pattern="[0-9]{6}"
-              disabled={isLoading}
+              placeholder="6자리 코드 입력"maxLength={6}
+              pattern="[0-9]{6}"disabled={isLoading}
             />
             
             <button 
-              type="submit" 
-              className="login-button"
-              disabled={isLoading}
+              type="submit"className="login-button"disabled={isLoading}
             >
               {isLoading ? (
                 <span className="loading-spinner">확인 중...</span>
               ) : (
-                '확인'
-              )}
+                '확인')}
             </button>
             
             <button
-              type="button"
-              className="link-button"
-              onClick={() => {
+              type="button"className="link-button"onClick={() => {
                 setAuthStep('login');
                 setMfaCode('');
                 setError('');

@@ -60,8 +60,7 @@ jspm_packages/
 # Optional eslint cache
 .eslintcache
 
-# Output of 'npm pack'
-*.tgz
+# Output of 'npm pack'*.tgz
 
 # Yarn Integrity file
 .yarn-integrity

@@ -77,8 +77,7 @@ router.get('/dashboard', async (req, res) => {
     console.error('Dashboard error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch dashboard data'
-    });
+      message: 'Failed to fetch dashboard data'});
   }
 });
 
@@ -159,8 +158,7 @@ router.get('/project-requests', async (req, res) => {
     console.error('Project requests fetch error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch project requests'
-    });
+      message: 'Failed to fetch project requests'});
   }
 });
 
@@ -211,8 +209,7 @@ router.get('/clients', async (req, res) => {
     console.error('Clients fetch error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch clients'
-    });
+      message: 'Failed to fetch clients'});
   }
 });
 
@@ -229,8 +226,7 @@ router.patch('/clients/:id/code', async (req, res) => {
   if (!clientCode || !/^[A-Z]{2,6}$/.test(clientCode)) {
     return res.status(400).json({
       success: false,
-      message: '고객사 코드는 2~6자의 영어 대문자만 사용할 수 있습니다.'
-    });
+      message: '고객사 코드는 2~6자의 영어 대문자만 사용할 수 있습니다.'});
   }
 
   try {
@@ -240,7 +236,7 @@ router.patch('/clients/:id/code', async (req, res) => {
     );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, message: '해당 ID의 의뢰인을 찾을 수 없습니다.' });
+      return res.status(404).json({ success: false, message: '해당 ID의 의뢰인을 찾을 수 없습니다.'});
     }
 
     res.json({
@@ -259,14 +255,12 @@ router.patch('/clients/:id/code', async (req, res) => {
     if (error.code === '23505') {
       return res.status(409).json({
         success: false,
-        message: '이미 사용 중인 고객사 코드입니다. 다른 코드를 입력해주세요.'
-      });
+        message: '이미 사용 중인 고객사 코드입니다. 다른 코드를 입력해주세요.'});
     }
 
     res.status(500).json({
       success: false,
-      message: '서버 오류로 인해 고객사 코드를 업데이트하지 못했습니다.'
-    });
+      message: '서버 오류로 인해 고객사 코드를 업데이트하지 못했습니다.'});
   }
 });
 
@@ -298,8 +292,7 @@ router.get('/users', async (req, res) => {
     console.error('Users fetch error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch users'
-    });
+      message: 'Failed to fetch users'});
   }
 });
 
@@ -320,8 +313,8 @@ router.get('/projects', async (req, res) => {
         p.start_datetime::date as start_date,
         p.end_datetime::date as deadline,
         CASE 
-          WHEN p.status = 'completed' THEN 100
-          WHEN p.status = 'in_progress' THEN 
+          WHEN p.status = 'completed'THEN 100
+          WHEN p.status = 'in_progress'THEN 
             CASE 
               WHEN p.start_datetime IS NOT NULL AND p.end_datetime IS NOT NULL THEN
                 LEAST(100, GREATEST(0, 
@@ -359,8 +352,7 @@ router.get('/projects', async (req, res) => {
     console.error('Projects fetch error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch projects'
-    });
+      message: 'Failed to fetch projects'});
   }
 });
 
@@ -375,8 +367,7 @@ router.get('/settings', async (req, res) => {
       general: {
         siteName: 'CommuniLab Admin',
         timezone: 'Asia/Seoul',
-        language: 'ko-KR'
-      },
+        language: 'ko-KR'},
       security: {
         passwordMinLength: 8,
         sessionTimeout: 3600,
@@ -397,8 +388,7 @@ router.get('/settings', async (req, res) => {
     console.error('Settings fetch error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch settings'
-    });
+      message: 'Failed to fetch settings'});
   }
 });
 
@@ -423,8 +413,7 @@ router.put('/settings', async (req, res) => {
     console.error('Settings update error:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to update settings'
-    });
+      message: 'Failed to update settings'});
   }
 });
 

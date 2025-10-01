@@ -27,8 +27,7 @@ const limiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15분
   max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100, // 요청 제한
   message: {
-    error: 'Too many requests from this IP, please try again later.'
-  }
+    error: 'Too many requests from this IP, please try again later.'}
 });
 
 // 미들웨어 설정
@@ -75,8 +74,8 @@ const corsOptions = {
 app.use(cors(corsOptions));
 
 // Body parsing
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '10mb'}));
+app.use(express.urlencoded({ extended: true, limit: '10mb'}));
 
 // 정적 파일 제공 (관리자 페이지)
 app.use(express.static('public'));
@@ -144,7 +143,7 @@ app.get('*', (req, res) => {
 
 // 전역 에러 핸들러
 app.use((err, req, res, next) => {
-  console.error('🚨 서버 오류:', err.stack);
+  console.error('서버 오류:', err.stack);
   
   // 개발 환경에서만 상세 에러 정보 노출
   const isDevelopment = process.env.NODE_ENV === 'development';
@@ -159,7 +158,7 @@ app.use((err, req, res, next) => {
 // 서버 시작 함수
 async function startServer() {
   try {
-    console.log('🚀 CommuniLab API 서버 시작 중...');
+    console.log('CommuniLab API 서버 시작 중...');
     
     // 데이터베이스 연결 테스트 (실패해도 서버는 시작)
     console.log('⚠️  개발 모드: 데이터베이스 연결 없이 서버 시작');
@@ -175,11 +174,11 @@ async function startServer() {
     // 서버 시작
     app.listen(PORT, () => {
       console.log('✅ 서버 시작 완료!');
-      console.log(`📍 서버 주소: http://localhost:${PORT}`);
-      console.log(`📍 Health Check: http://localhost:${PORT}/health`);
-      console.log(`📍 API 엔드포인트: http://localhost:${PORT}/api/clients`);
-      console.log(`🌍 환경: ${process.env.NODE_ENV || 'development'}`);
-      console.log(`🔒 CORS 허용 도메인: ${allowedOrigins.join(', ')}`);
+      console.log(` 서버 주소: http://localhost:${PORT}`);
+      console.log(` Health Check: http://localhost:${PORT}/health`);
+      console.log(` API 엔드포인트: http://localhost:${PORT}/api/clients`);
+      console.log(` 환경: ${process.env.NODE_ENV || 'development'}`);
+      console.log(` CORS 허용 도메인: ${allowedOrigins.join(', ')}`);
     });
     
   } catch (error) {
@@ -190,22 +189,22 @@ async function startServer() {
 
 // Graceful shutdown
 process.on('SIGTERM', () => {
-  console.log('🔄 서버 종료 시그널 받음 (SIGTERM)');
+  console.log('서버 종료 시그널 받음 (SIGTERM)');
   process.exit(0);
 });
 
 process.on('SIGINT', () => {
-  console.log('🔄 서버 종료 시그널 받음 (SIGINT)');
+  console.log('서버 종료 시그널 받음 (SIGINT)');
   process.exit(0);
 });
 
 // 처리되지 않은 에러 핸들링
 process.on('unhandledRejection', (reason, promise) => {
-  console.error('🚨 Unhandled Rejection at:', promise, 'reason:', reason);
+  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
 });
 
 process.on('uncaughtException', (error) => {
-  console.error('🚨 Uncaught Exception:', error);
+  console.error('Uncaught Exception:', error);
   process.exit(1);
 });
 

@@ -10,7 +10,7 @@ const InfoPanel: React.FC = () => {
           <h1 className="text-7xl md:text-8xl lg:text-9xl font-extrabold">Lab</h1>
         </div>
         <div className="relative h-8">
-          <span className="absolute inset-x-0 top-1/2 h-[1px] -translate-y-1/2 bg-white/0" aria-hidden="true" />
+          <span className="absolute inset-x-0 top-1/2 h-[1px] -translate-y-1/2 bg-white/0"aria-hidden="true"/>
         </div>
         <ul className="mt-25 space-y-6 pl-6">
           <li className="text-2xl md:text-3xl lg:text-4xl font-medium">

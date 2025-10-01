@@ -7,8 +7,7 @@ const jwt = require('jsonwebtoken');
 // In production, these should be stored in a database
 const ADMIN_CREDENTIALS = {
   username: 'comlab_25!',
-  // Hash for 'communilab_admin!2025'
-  passwordHash: '$2a$10$' // This will be generated
+  // Hash for 'communilab_admin!2025'passwordHash: '$2a$10$'// This will be generated
 };
 
 // Generate password hash on startup
@@ -32,16 +31,14 @@ router.post('/login', async (req, res) => {
     if (!username || !password) {
       return res.status(400).json({
         success: false,
-        message: 'Username and password are required'
-      });
+        message: 'Username and password are required'});
     }
 
     // Check username
     if (username !== ADMIN_CREDENTIALS.username) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid credentials'
-      });
+        message: 'Invalid credentials'});
     }
 
     // Verify password
@@ -49,8 +46,7 @@ router.post('/login', async (req, res) => {
     if (!isPasswordValid) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid credentials'
-      });
+        message: 'Invalid credentials'});
     }
 
     // Generate JWT token
@@ -61,7 +57,7 @@ router.post('/login', async (req, res) => {
         timestamp: Date.now()
       },
       JWT_SECRET,
-      { expiresIn: '24h' }
+      { expiresIn: '24h'}
     );
 
     // Send response
@@ -71,16 +67,14 @@ router.post('/login', async (req, res) => {
       token: token,
       user: {
         username: username,
-        role: 'admin'
-      }
+        role: 'admin'}
     });
 
   } catch (error) {
     console.error('Login error:', error);
     res.status(500).json({
       success: false,
-      message: 'Internal server error'
-    });
+      message: 'Internal server error'});
   }
 });
 
@@ -90,13 +84,12 @@ router.post('/login', async (req, res) => {
  * @access  Public
  */
 router.post('/verify', (req, res) => {
-  const token = req.headers.authorization?.split(' ')[1];
+  const token = req.headers.authorization?.split('')[1];
 
   if (!token) {
     return res.status(401).json({
       success: false,
-      message: 'No token provided'
-    });
+      message: 'No token provided'});
   }
 
   try {
@@ -112,8 +105,7 @@ router.post('/verify', (req, res) => {
   } catch (error) {
     res.status(401).json({
       success: false,
-      message: 'Invalid or expired token'
-    });
+      message: 'Invalid or expired token'});
   }
 });
 
@@ -127,8 +119,7 @@ router.post('/logout', (req, res) => {
   // In a production app, you might want to maintain a token blacklist
   res.json({
     success: true,
-    message: 'Logout successful'
-  });
+    message: 'Logout successful'});
 });
 
 /**
@@ -137,13 +128,12 @@ router.post('/logout', (req, res) => {
  * @access  Private
  */
 router.post('/refresh', (req, res) => {
-  const token = req.headers.authorization?.split(' ')[1];
+  const token = req.headers.authorization?.split('')[1];
 
   if (!token) {
     return res.status(401).json({
       success: false,
-      message: 'No token provided'
-    });
+      message: 'No token provided'});
   }
 
   try {
@@ -157,7 +147,7 @@ router.post('/refresh', (req, res) => {
         timestamp: Date.now()
       },
       JWT_SECRET,
-      { expiresIn: '24h' }
+      { expiresIn: '24h'}
     );
 
     res.json({
@@ -168,8 +158,7 @@ router.post('/refresh', (req, res) => {
   } catch (error) {
     res.status(401).json({
       success: false,
-      message: 'Invalid or expired token'
-    });
+      message: 'Invalid or expired token'});
   }
 });
 

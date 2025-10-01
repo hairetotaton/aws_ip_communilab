@@ -48,37 +48,26 @@ const LoginPage: React.FC = () => {
           )}
           
           <InputField
-            id="username"
-            label="아이디"
-            type="text"
-            value={username}
+            id="username"label="아이디"type="text"value={username}
             onChange={setUsername}
             required
-            placeholder="관리자 아이디 입력"
-            disabled={isLoading}
+            placeholder="관리자 아이디 입력"disabled={isLoading}
           />
           
           <InputField
-            id="password"
-            label="비밀번호"
-            type="password"
-            value={password}
+            id="password"label="비밀번호"type="password"value={password}
             onChange={setPassword}
             required
-            placeholder="비밀번호 입력"
-            disabled={isLoading}
+            placeholder="비밀번호 입력"disabled={isLoading}
           />
           
           <button 
-            type="submit" 
-            className="login-button"
-            disabled={isLoading}
+            type="submit"className="login-button"disabled={isLoading}
           >
             {isLoading ? (
               <span className="loading-spinner">로그인 중...</span>
             ) : (
-              '로그인'
-            )}
+              '로그인')}
           </button>
         </form>
         

@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Shared embedding client utilities."""
-
-from __future__ import annotations
+"""Shared embedding client utilities."""from __future__ import annotations
 
 import os
 from typing import List
@@ -13,13 +11,9 @@ OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "bge-m3")
 
 
 class OllamaEmbeddings:
-    """Minimal client for the Ollama embedding endpoint."""
-
-    def __init__(self, model: str = OLLAMA_MODEL, host: str = OLLAMA_HOST) -> None:
+    """Minimal client for the Ollama embedding endpoint."""def __init__(self, model: str = OLLAMA_MODEL, host: str = OLLAMA_HOST) -> None:
         self.model = model
-        self.url = f"{host}/api/embeddings"
-
-    def embed(self, text: str) -> List[float]:
+        self.url = f"{host}/api/embeddings"def embed(self, text: str) -> List[float]:
         payload = {"model": self.model, "prompt": text}
         try:
             response = requests.post(self.url, json=payload, timeout=30)

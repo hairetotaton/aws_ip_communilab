@@ -13,12 +13,11 @@ export const amplifyConfig = {
       
       // User Pool configuration
       // Replace with your actual User Pool ID from AWS Console
-      // Format: 'us-east-1_XXXXXXXXX'
-      userPoolId: import.meta.env.VITE_COGNITO_USER_POOL_ID || 'us-east-1_8vlHTCU13',
+      // Format: 'us-east-1_XXXXXXXXX'userPoolId: import.meta.env.VITE_COGNITO_USER_POOL_ID || 'us-east-1_8vlHTCU13',
       
       // User Pool Client ID
       // Replace with your actual App Client ID from AWS Console
-      // Format: 'XXXXXXXXXXXXXXXXXXXXXXXXXX' (26 characters)
+      // Format: 'XXXXXXXXXXXXXXXXXXXXXXXXXX'(26 characters)
       userPoolClientId: import.meta.env.VITE_COGNITO_CLIENT_ID || '70i8q28rl6arvvh2fvgpb0jmit',
       
       // Authentication flow type
@@ -46,8 +45,7 @@ export const amplifyConfig = {
         scope: ['email', 'profile', 'openid'],
         redirectSignIn: import.meta.env.VITE_COGNITO_REDIRECT_SIGNIN || 'http://localhost:5173/admin/dashboard',
         redirectSignOut: import.meta.env.VITE_COGNITO_REDIRECT_SIGNOUT || 'http://localhost:5173/admin/login',
-        responseType: 'code'
-      }
+        responseType: 'code'}
     }
   }
 };
@@ -64,5 +62,5 @@ export const COGNITO_ADMIN_GROUP = 'Admins';
 export const TOKEN_STORAGE = {
   // Use secure storage in production (e.g., HttpOnly cookies)
   // For development, using localStorage with proper security headers
-  storage: typeof window !== 'undefined' ? window.localStorage : undefined
+  storage: typeof window !== 'undefined'? window.localStorage : undefined
 };

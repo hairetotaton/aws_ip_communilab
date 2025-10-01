@@ -74,12 +74,12 @@ router.post('/create-views', async (req, res) => {
         CREATE OR REPLACE VIEW project_request_statistics AS
         SELECT 
             COUNT(*) as total_requests,
-            COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_requests,
-            COUNT(CASE WHEN status = 'in_review' THEN 1 END) as in_review_requests,
-            COUNT(CASE WHEN status = 'approved' THEN 1 END) as approved_requests,
-            COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_requests,
-            COUNT(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '7 days' THEN 1 END) as requests_this_week,
-            COUNT(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '30 days' THEN 1 END) as requests_this_month
+            COUNT(CASE WHEN status = 'pending'THEN 1 END) as pending_requests,
+            COUNT(CASE WHEN status = 'in_review'THEN 1 END) as in_review_requests,
+            COUNT(CASE WHEN status = 'approved'THEN 1 END) as approved_requests,
+            COUNT(CASE WHEN status = 'completed'THEN 1 END) as completed_requests,
+            COUNT(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '7 days'THEN 1 END) as requests_this_week,
+            COUNT(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '30 days'THEN 1 END) as requests_this_month
         FROM project_requests
       `);
 
@@ -87,8 +87,7 @@ router.post('/create-views', async (req, res) => {
 
       res.json({
         success: true,
-        message: '뷰가 성공적으로 생성되었습니다.'
-      });
+        message: '뷰가 성공적으로 생성되었습니다.'});
 
     } catch (error) {
       await client.query('ROLLBACK');
@@ -102,8 +101,7 @@ router.post('/create-views', async (req, res) => {
     res.status(500).json({
       success: false,
       error: '서버 오류',
-      message: '뷰 생성 중 오류가 발생했습니다.'
-    });
+      message: '뷰 생성 중 오류가 발생했습니다.'});
   }
 });
 

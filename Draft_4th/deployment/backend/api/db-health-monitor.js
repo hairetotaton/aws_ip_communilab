@@ -16,7 +16,7 @@ class DatabaseHealthMonitor {
       database: process.env.DB_NAME,
       user: process.env.DB_USER,
       password: process.env.DB_PASSWORD,
-      ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
+      ssl: process.env.DB_SSL === 'true'? { rejectUnauthorized: false } : false,
       
       // Connection pool settings optimized for monitoring
       min: 1,
@@ -51,7 +51,7 @@ class DatabaseHealthMonitor {
     let client;
     
     try {
-      console.log(`🔍 [${new Date().toISOString()}] Starting database health check...`);
+      console.log(` [${new Date().toISOString()}] Starting database health check...`);
       
       // Test 1: Connection acquisition
       client = await this.pool.connect();
@@ -85,7 +85,7 @@ class DatabaseHealthMonitor {
         timestamp: new Date().toISOString(),
         responseTime: responseTime,
         database: {
-          version: versionResult.rows[0].version.split(' ')[0] + ' ' + versionResult.rows[0].version.split(' ')[1],
+          version: versionResult.rows[0].version.split('')[0] + '' + versionResult.rows[0].version.split('')[1],
           name: dbStatsResult.rows[0].database_name,
           user: dbStatsResult.rows[0].user_name,
           tableCount: parseInt(dbStatsResult.rows[0].table_count),
@@ -95,9 +95,9 @@ class DatabaseHealthMonitor {
         metrics: this.healthMetrics
       };
 
-      console.log('🎉 Database health check passed');
-      console.log(`📊 Response time: ${responseTime}ms`);
-      console.log(`📊 Success rate: ${this.healthMetrics.successRate.toFixed(2)}%`);
+      console.log('Database health check passed');
+      console.log(` Response time: ${responseTime}ms`);
+      console.log(` Success rate: ${this.healthMetrics.successRate.toFixed(2)}%`);
       
       return healthData;
 
@@ -126,7 +126,7 @@ class DatabaseHealthMonitor {
 
       // Check if we need to trigger alerts
       if (this.healthMetrics.consecutiveFailures >= this.maxConsecutiveFailures) {
-        console.error(`🚨 CRITICAL ALERT: ${this.maxConsecutiveFailures} consecutive database failures detected!`);
+        console.error(` CRITICAL ALERT: ${this.maxConsecutiveFailures} consecutive database failures detected!`);
         // In production, this would trigger alerting systems
       }
 
@@ -191,7 +191,7 @@ class DatabaseHealthMonitor {
    * Start continuous monitoring
    */
   startContinuousMonitoring() {
-    console.log(`🎯 Starting continuous database health monitoring (every ${this.checkInterval/1000}s)`);
+    console.log(` Starting continuous database health monitoring (every ${this.checkInterval/1000}s)`);
     
     // Initial check
     this.performHealthCheck();
@@ -203,14 +203,14 @@ class DatabaseHealthMonitor {
 
     // Graceful shutdown handlers
     process.on('SIGINT', () => {
-      console.log('\n🔄 Shutting down health monitor...');
+      console.log('\n Shutting down health monitor...');
       clearInterval(intervalId);
       this.pool.end();
       process.exit(0);
     });
 
     process.on('SIGTERM', () => {
-      console.log('\n🔄 Shutting down health monitor...');
+      console.log('\n Shutting down health monitor...');
       clearInterval(intervalId);
       this.pool.end();
       process.exit(0);
@@ -239,9 +239,9 @@ if (require.main === module) {
     // Single check mode (default)
     monitor.singleCheck()
       .then(result => {
-        console.log('\n📋 Health Check Summary:');
+        console.log('\n Health Check Summary:');
         console.log(JSON.stringify(result, null, 2));
-        process.exit(result.status === 'healthy' ? 0 : 1);
+        process.exit(result.status === 'healthy'? 0 : 1);
       })
       .catch(error => {
         console.error('Health check failed:', error);

@@ -251,14 +251,14 @@ const AdminDashboard: React.FC = () => {
           <h1>CommuniLab 관리자 대시보드</h1>
           <p>환영합니다, {user?.username}님</p>
         </div>
-        <div className="header-right"><button className="logout-button" onClick={handleLogout}>로그아웃</button></div>
+        <div className="header-right"><button className="logout-button"onClick={handleLogout}>로그아웃</button></div>
       </header>
 
       <main className="dashboard-main">
         <section className="statistics-section">
           <h2>요약</h2>
           <div className="stats-grid summary-grid">
-            <div className="stat-card clients-card"><div className="stat-icon clients">👥</div><div className="stat-content"><h3>전체 클라이언트</h3><p className="stat-value">{dashboardData?.statistics.totalClients || 0}</p></div></div>
+            <div className="stat-card clients-card"><div className="stat-icon clients"></div><div className="stat-content"><h3>전체 클라이언트</h3><p className="stat-value">{dashboardData?.statistics.totalClients || 0}</p></div></div>
             <div className="stat-card activities-card"><div className="stat-content"><h3>최근 활동</h3><ul className="activities-inline-list">{(dashboardData?.recentActivities || []).slice(0, 5).map((activity) => (<li key={activity.id}><span className="activity-desc">{activity.description}</span><span className="activity-time-inline">{formatTimestamp(activity.timestamp)}</span></li>))}{(dashboardData?.recentActivities?.length || 0) === 0 && (<li className="activity-empty">최근 활동이 없습니다.</li>)}</ul></div></div>
           </div>
         </section>
@@ -292,22 +292,19 @@ const AdminDashboard: React.FC = () => {
                   return (
                     <tr key={client.id}>
                       <td className="project-id-cell">
-                        <div className={`project-id-row ${isEditing ? 'editing' : ''}`}>
+                        <div className={`project-id-row ${isEditing ? 'editing': ''}`}>
                           <div className="project-id-prefix-group">
                             {prefix && <span className="project-id-prefix">{prefix}</span>}
                             {prefix && <span className="project-id-sep">-</span>}
                             {isEditing ? (
                               <input
-                                type="text"
-                                value={editingClientCode}
+                                type="text"value={editingClientCode}
                                 onChange={(e) => setEditingClientCode(e.target.value.toUpperCase())}
-                                className="code-inline-input"
-                                maxLength={6}
-                                placeholder="CODE"
-                                autoFocus
+                                className="code-inline-input"maxLength={6}
+                                placeholder="CODE"autoFocus
                               />
                             ) : (
-                              <span className={`project-id-code ${displayCode ? '' : 'empty'}`}>
+                              <span className={`project-id-code ${displayCode ? '': 'empty'}`}>
                                 {displayCode || '-'}
                               </span>
                             )}
@@ -332,7 +329,7 @@ const AdminDashboard: React.FC = () => {
                       <td>{new Date(client.registeredAt).toLocaleDateString('ko-KR')}</td>
                       <td>
                         {latestRequest ? (
-                          <button type="button" className="request-link" onClick={() => { if (latestRequest) openRequestModal(latestRequest); }}>
+                          <button type="button"className="request-link"onClick={() => { if (latestRequest) openRequestModal(latestRequest); }}>
                             요청 보기
                           </button>
                         ) : (
@@ -347,9 +344,9 @@ const AdminDashboard: React.FC = () => {
             {clients.length === 0 && <div className="no-data">등록된 의뢰인이 없습니다.</div>}
             {clients.length > 0 && (
               <div className="table-footer pagination">
-                <button type="button" className="pagination-button" onClick={() => handleClientPageChange(clientPage - 1)} disabled={clientPage === 1}>이전</button>
+                <button type="button"className="pagination-button"onClick={() => handleClientPageChange(clientPage - 1)} disabled={clientPage === 1}>이전</button>
                 <span className="pagination-info">{clientPage} / {totalClientPages}</span>
-                <button type="button" className="pagination-button" onClick={() => handleClientPageChange(clientPage + 1)} disabled={clientPage === totalClientPages}>다음</button>
+                <button type="button"className="pagination-button"onClick={() => handleClientPageChange(clientPage + 1)} disabled={clientPage === totalClientPages}>다음</button>
               </div>
             )}
           </div>
@@ -357,9 +354,9 @@ const AdminDashboard: React.FC = () => {
       </main>
 
       {isRequestModalOpen && selectedRequest && (
-        <div className="modal-overlay" onClick={closeRequestModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <header className="modal-header"><h3>프로젝트 요청 상세</h3><button type="button" className="modal-close" onClick={closeRequestModal}>×</button></header>
+        <div className="modal-overlay"onClick={closeRequestModal}>
+          <div className="modal-content"onClick={(e) => e.stopPropagation()}>
+            <header className="modal-header"><h3>프로젝트 요청 상세</h3><button type="button"className="modal-close"onClick={closeRequestModal}>×</button></header>
             <div className="modal-body">
               <div className="modal-column">
                 <div className="modal-row"><span className="label">의뢰인</span><span className="value">{selectedRequest.clientName || '익명'}</span></div>
@@ -381,7 +378,7 @@ const AdminDashboard: React.FC = () => {
                 <div className="modal-row"><span className="label">등록일</span><span className="value">{formatTimestamp(selectedRequest.createdAt)}</span></div>
               </div>
             </div>
-            <footer className="modal-footer"><button type="button" className="modal-close-button" onClick={closeRequestModal}>닫기</button></footer>
+            <footer className="modal-footer"><button type="button"className="modal-close-button"onClick={closeRequestModal}>닫기</button></footer>
           </div>
         </div>
       )}

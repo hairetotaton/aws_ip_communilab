@@ -80,38 +80,32 @@ router.post('/', async (req, res) => {
       dailyWorkHours,
       standbyTime,
       priorities = [],
-      additionalRequests = ''
-    } = req.body || {};
+      additionalRequests = ''} = req.body || {};
 
     if (!clientId) {
       return res.status(400).json({
         success: false,
-        message: 'clientId는 필수입니다.'
-      });
+        message: 'clientId는 필수입니다.'});
     }
     if (!languages || languages.length === 0) {
         return res.status(400).json({
             success: false,
-            message: '언어는 필수입니다.'
-        });
+            message: '언어는 필수입니다.'});
     }
     if (!industries || industries.length === 0) {
         return res.status(400).json({
             success: false,
-            message: '산업 분야는 필수입니다.'
-        });
+            message: '산업 분야는 필수입니다.'});
     }
     if (!requiredPeople) {
         return res.status(400).json({
             success: false,
-            message: '필요 인원 수는 필수입니다.'
-        });
+            message: '필요 인원 수는 필수입니다.'});
     }
     if (!additionalRequests) {
         return res.status(400).json({
             success: false,
-            message: '프로젝트 상세 설명은 필수입니다.'
-        });
+            message: '프로젝트 상세 설명은 필수입니다.'});
     }
 
     const recommendationInput = {
@@ -169,8 +163,7 @@ router.post('/', async (req, res) => {
           recommendationJobs.set(jobId, {
             status: 'failed',
             createdAt: Date.now(),
-            error: '추천 결과가 없습니다.'
-          });
+            error: '추천 결과가 없습니다.'});
           return;
         }
 
@@ -207,8 +200,7 @@ router.post('/', async (req, res) => {
         recommendationJobs.set(jobId, {
           status: 'failed',
           createdAt: Date.now(),
-          error: jobError.message || '보고서 생성 실패'
-        });
+          error: jobError.message || '보고서 생성 실패'});
       }
     })();
 
@@ -234,15 +226,13 @@ router.get('/:jobId', (req, res) => {
     return res.status(404).json({
       success: false,
       status: 'not_found',
-      message: '유효하지 않은 작업 ID 입니다.'
-    });
+      message: '유효하지 않은 작업 ID 입니다.'});
   }
 
   if (job.status === 'pending') {
     return res.status(202).json({
       success: true,
-      status: 'pending'
-    });
+      status: 'pending'});
   }
 
   if (job.status === 'failed') {
@@ -250,8 +240,7 @@ router.get('/:jobId', (req, res) => {
     return res.status(500).json({
       success: false,
       status: 'failed',
-      message: job.error || '추천 보고서 생성에 실패했습니다.'
-    });
+      message: job.error || '추천 보고서 생성에 실패했습니다.'});
   }
 
   recommendationJobs.delete(jobId);

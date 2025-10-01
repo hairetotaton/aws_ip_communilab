@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS projects (
     additional_requests TEXT,
     
     -- 메타데이터
-    status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'in_review', 'approved', 'rejected', 'completed')),
+    status VARCHAR(20) DEFAULT 'pending'CHECK (status IN ('pending', 'in_review', 'approved', 'rejected', 'completed')),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -179,12 +179,12 @@ LEFT JOIN project_requirements pr ON p.id = pr.project_id;
 CREATE OR REPLACE VIEW project_statistics AS
 SELECT 
     COUNT(*) as total_projects,
-    COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_projects,
-    COUNT(CASE WHEN status = 'in_review' THEN 1 END) as in_review_projects,
-    COUNT(CASE WHEN status = 'approved' THEN 1 END) as approved_projects,
-    COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_projects,
-    COUNT(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '7 days' THEN 1 END) as projects_this_week,
-    COUNT(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '30 days' THEN 1 END) as projects_this_month
+    COUNT(CASE WHEN status = 'pending'THEN 1 END) as pending_projects,
+    COUNT(CASE WHEN status = 'in_review'THEN 1 END) as in_review_projects,
+    COUNT(CASE WHEN status = 'approved'THEN 1 END) as approved_projects,
+    COUNT(CASE WHEN status = 'completed'THEN 1 END) as completed_projects,
+    COUNT(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '7 days'THEN 1 END) as projects_this_week,
+    COUNT(CASE WHEN created_at >= CURRENT_DATE - INTERVAL '30 days'THEN 1 END) as projects_this_month
 FROM projects;
 
 -- 샘플 데이터 삽입용 함수
@@ -208,8 +208,7 @@ BEGIN
             CURRENT_DATE + INTERVAL '30 days',
             2,
             '1시간 전',
-            '전문 용어가 많은 기술 회의입니다. 사전 자료 검토가 필요합니다.'
-        ) RETURNING id INTO sample_project_id;
+            '전문 용어가 많은 기술 회의입니다. 사전 자료 검토가 필요합니다.') RETURNING id INTO sample_project_id;
         
         -- 관련 데이터 삽입
         INSERT INTO project_interpretation_types (project_id, interpretation_type)

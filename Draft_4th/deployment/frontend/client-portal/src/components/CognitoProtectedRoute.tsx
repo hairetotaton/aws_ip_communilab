@@ -28,7 +28,7 @@ const CognitoProtectedRoute: React.FC<CognitoProtectedRouteProps> = ({
 
   // Redirect to login if not authenticated
   if (!isAuthenticated) {
-    return <Navigate to="/admin/login" state={{ from: location }} replace />;
+    return <Navigate to="/admin/login"state={{ from: location }} replace />;
   }
 
   // Check admin role if required
@@ -48,14 +48,12 @@ const CognitoProtectedRoute: React.FC<CognitoProtectedRouteProps> = ({
               await logout();
               window.location.href = '/admin/login';
             }}
-            className="logout-button"
-          >
+            className="logout-button">
             다른 계정으로 로그인
           </button>
           <button 
             onClick={() => window.history.back()}
-            className="back-button"
-          >
+            className="back-button">
             돌아가기
           </button>
         </div>

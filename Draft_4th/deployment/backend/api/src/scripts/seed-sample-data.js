@@ -2,7 +2,7 @@ const { query } = require('../config/database');
 
 async function seedSampleData() {
   try {
-    console.log('🌱 시드 데이터 삽입 시작...');
+    console.log('시드 데이터 삽입 시작...');
 
     // Insert sample clients
     await query(`
@@ -49,7 +49,7 @@ async function seedSampleData() {
     `, [clients[0]?.id, clients[1]?.id, clients[2]?.id, clients[0]?.id, clients[4]?.id]);
 
     console.log('✅ 시드 데이터 삽입 완료');
-    console.log(`📊 삽입된 데이터:`);
+    console.log(` 삽입된 데이터:`);
     console.log(`   - 클라이언트: ${clients.length}개`);
     console.log(`   - 프로젝트: 5개`);
     console.log(`   - 활동: 5개`);
@@ -64,11 +64,11 @@ async function seedSampleData() {
 if (require.main === module) {
   seedSampleData()
     .then(() => {
-      console.log('🎉 시드 데이터 삽입 성공!');
+      console.log('시드 데이터 삽입 성공!');
       process.exit(0);
     })
     .catch(error => {
-      console.error('💥 시드 데이터 삽입 오류:', error);
+      console.error('시드 데이터 삽입 오류:', error);
       process.exit(1);
     });
 }
