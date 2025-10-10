@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, forwardRef } from 'react';
-import axios from '../config/axios-config';
+import apiClient from '../config/axios-config';
+import { isAxiosError } from 'axios';
 import { ChevronDownIcon, CloseIcon, CheckIcon, CalendarIcon } from '../components/Icons';
 import ReactDatePicker from 'react-datepicker';
 import { format } from 'date-fns';
@@ -80,7 +81,7 @@ interface ProjectInfoFormProps {
 }
 
 const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, onGenerating, onError }) => {
-  const [selectedIndustries, setSelectedIndustries] = useState(['IT/기술/통신']);
+  const [selectedIndustries, setSelectedIndustries] = useState([]);
   const [isEventTypeOpen, setIsEventTypeOpen] = useState(false);
   const [isIndustryOpen, setIsIndustryOpen] = useState(false);
   const [isStandbyTimeOpen, setIsStandbyTimeOpen] = useState(false);
@@ -138,11 +139,11 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
       '2시간 이상(협의)'];
 
   const priorities = [
-    '전문성(Expertise) : 주제 지식 및 전문 용어 이해도',
-    '정확성(Accuracy) : 의미 전달 충실도, 발화 명료성',
-    '경력(Experience) : 주요 프로젝트 수행 경험',
-    '신뢰성(Reliability) : 협업 태도, 일정 준수 능력',
-    '타깃업계평가(Target Industry Fit) : 동종업계 이전 클라이언트의 피드백',
+    '전문성(Expertise)',
+    '정확성(Accuracy) ',
+    '경력(Experience) ',
+    '신뢰성(Reliability) ',
+    '타깃업계평가(Target Industry Fit)',
   ];
   const totalPriorities = priorities.length;
 
@@ -222,8 +223,8 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
         alert('필요 인원 수를 정확히 입력해주세요.');
         return;
     }
-    if (selectedPriorities.length !== totalPriorities) {
-        alert('평가항목은 5개 모두 선택해 주세요. 선택 순서가 우선순위로 반영됩니다.');
+    if (selectedPriorities.length === 0) {
+        alert('평가항목 우선순위를 최소 1개 이상 선택해 주세요.');
         return;
     }
     if (!additionalRequests) {
@@ -253,7 +254,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
 
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         try {
-          const statusResponse = await axios.get(`/recommendations/${jobId}`);
+          const statusResponse = await apiClient.get(`/recommendations/${jobId}`);
           const jobStatus = statusResponse?.data?.status;
 
           if (jobStatus === 'completed') {
@@ -269,10 +270,16 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
           await delay(2000);
         } catch (error) {
           console.error('추천 보고서 상태 확인 오류:', error);
-          if (axios.isAxiosError(error) && error.response?.status && error.response.status >= 400) {
-            throw error;
+          if (isAxiosError(error)) {
+            if (error.response?.status === 429) {
+              await delay(5000);
+              continue;
+            }
+            if (error.response?.status && error.response.status >= 400) {
+              throw error;
+            }
           }
-          if (!axios.isAxiosError(error)) {
+          if (!isAxiosError(error)) {
             throw error as Error;
           }
           await delay(2000);
@@ -285,7 +292,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
     try {
       onGenerating?.();
 
-      const projectRequestResponse = await axios.post('/project-requests', projectRequestPayload);
+      const projectRequestResponse = await apiClient.post('/project-requests', projectRequestPayload);
 
       if (!projectRequestResponse?.data?.success) {
         console.error('Project request submission failed:', projectRequestResponse?.data);
@@ -301,7 +308,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
         projectRequestId
       };
 
-      const recommendationResponse = await axios.post('/recommendations', recommendationPayload, {
+      const recommendationResponse = await apiClient.post('/recommendations', recommendationPayload, {
         headers: {
           'Content-Type': 'application/json'}
       });
@@ -337,7 +344,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
       });
     } catch (error) {
       console.error('Error submitting form:', error);
-      if (axios.isAxiosError(error)) {
+      if (isAxiosError(error)) {
         alert(error.response?.data?.message || error.message || '오류가 발생했습니다. 콘솔을 확인해주세요.');
       } else {
         alert((error as Error).message || '오류가 발생했습니다. 콘솔을 확인해주세요.');
@@ -653,7 +660,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
                   </div>
                 )}
                 <p className="text-sm text-zinc-500 mt-3">
-                  평가항목은 총 {totalPriorities}개이며 모두 선택해야 합니다. 현재 {selectedPriorities.length}개 선택됨.
+                  평가항목은 총 {totalPriorities}개이며 1개 이상 선택해야 합니다. 현재 {selectedPriorities.length}개 선택됨.
                 </p>
             </FormField>
 

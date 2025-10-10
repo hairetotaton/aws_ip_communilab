@@ -3,6 +3,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const INTERPRETER_DATA_PATH = path.join(__dirname, '..', '..', 'data', 'interpreters.json');
+const INDUSTRY_BENCHMARK_PATH = path.join(__dirname, '..', '..', 'data', 'industry_project_medians.json');
 const PYTHON_EXEC = process.env.PYTHON_PATH || 'python3';
 const FAISS_RANKER_PATH = path.join(__dirname, '..', '..', 'python', 'faiss_ranker.py');
 const LLM_SCORER_PATH = path.join(__dirname, '..', '..', 'python', 'llm_attribute_scorer.py');
@@ -39,11 +40,11 @@ const PRIORITY_KEY_MAP = {
   '타깃업계평가(Target Industry Fit) : 동종업계 이전 클라이언트의 피드백': 'targetFit'};
 
 const ATTRIBUTE_WEIGHT_RULES = {
-  expertise: { base: 1, ranks: [3, 2.5, 2, 1.5, 1.2] },
-  accuracy: { base: 1, ranks: [3, 2.5, 2, 1.5, 1.2] },
-  experience: { base: 1, ranks: [3, 2.5, 2, 1.5, 1.2] },
-  reliability: { base: 1, ranks: [3, 2.5, 2, 1.5, 1.2] },
-  targetFit: { base: 1, ranks: [3, 2.5, 2, 1.5, 1.2] }
+  expertise: { base: 1, ranks: [5, 4, 3, 2, 1] },
+  accuracy: { base: 1, ranks: [5, 4, 3, 2, 1] },
+  experience: { base: 1, ranks: [5, 4, 3, 2, 1] },
+  reliability: { base: 1, ranks: [5, 4, 3, 2, 1] },
+  targetFit: { base: 1, ranks: [5, 4, 3, 2, 1] }
 };
 
 const LANGUAGE_KEYWORDS = {
@@ -72,7 +73,7 @@ const INTERPRETATION_KEYWORDS = {
 const REQUIREMENT_RULES = [
   {
     flag: 'hasMedicalExpertise',
-    keywords: ['간호사', 'registered nurse', 'rn ', '병원 상주', '의료 통역', 'medical license']
+    keywords: ['간호사', 'registered nurse', 'rn ', '병원 상주', '의료 통역', 'medical license', '의료', '의료인']
   },
   {
     flag: 'hasLegalExperience',
@@ -232,20 +233,34 @@ function runLlmAttributeScoring(projectPayload = {}, interpreterPayloads = []) {
 }
 
 function calculateAttributeWeights(priorities = []) {
-  const weights = {};
-  const normalizedPriorityKeys = Array.isArray(priorities) ? priorities.filter((value) => PRIORITY_KEY_MAP[value]) : [];
+  const normalizedPriorityKeys = Array.isArray(priorities)
+    ? priorities.filter((value) => PRIORITY_KEY_MAP[value])
+    : [];
 
-  Object.entries(PRIORITY_KEY_MAP).forEach(([priorityLabel, attributeKey]) => {
-    const rule = ATTRIBUTE_WEIGHT_RULES[attributeKey] || { base: 1, ranks: [] };
-    let weight = rule.base;
-    const rankIndex = normalizedPriorityKeys.findIndex((item) => item === priorityLabel);
-    if (rankIndex >= 0 && rule.ranks && rule.ranks[rankIndex]) {
-      weight = rule.ranks[rankIndex];
-    }
-    weights[attributeKey] = weight;
+  if (normalizedPriorityKeys.length === 0) {
+    return Object.fromEntries(Object.values(PRIORITY_KEY_MAP).map((key) => [key, 1 / Object.values(PRIORITY_KEY_MAP).length]));
+  }
+
+  const scores = normalizedPriorityKeys
+    .map((_value, index) => normalizedPriorityKeys.length - index)
+    .map((score) => Math.max(score, 1));
+  const totalScore = scores.reduce((sum, score) => sum + score, 0);
+
+  const weightMap = {};
+  normalizedPriorityKeys.forEach((priorityLabel, index) => {
+    const attributeKey = PRIORITY_KEY_MAP[priorityLabel];
+    if (!attributeKey) return;
+    const weight = scores[index] / totalScore;
+    weightMap[attributeKey] = weight;
   });
 
-  return weights;
+  Object.values(PRIORITY_KEY_MAP).forEach((attributeKey) => {
+    if (!weightMap[attributeKey]) {
+      weightMap[attributeKey] = 0;
+    }
+  });
+
+  return weightMap;
 }
 
 function buildUnifiedProfileText(interpreter = {}) {
@@ -351,6 +366,7 @@ function meetsFlagRequirements(interpreter, requiredFlags = []) {
 
 function createInterpreterProfiles(rawData) {
   const maxIndustryValueByKey = {};
+  const industryProjectCounts = {};
   let maxExperienceLength = 0;
 
   const profiles = rawData.map((interpreter) => {
@@ -391,13 +407,33 @@ function createInterpreterProfiles(rawData) {
       }
     });
 
+    const normalizedIndustrySummary = Array.isArray(industryClientSummary)
+      ? industryClientSummary
+      : [];
+
+    if (normalizedIndustrySummary.length > 0) {
+      normalizedIndustrySummary.forEach((entry) => {
+        const industryName = entry?.industry;
+        const projectCountRaw = entry?.project_count ?? entry?.projectCount;
+        const projectCount = Number.isFinite(projectCountRaw)
+          ? projectCountRaw
+          : Number.parseFloat(projectCountRaw || '0');
+        if (typeof industryName === 'string' && Number.isFinite(projectCount)) {
+          if (!industryProjectCounts[industryName]) {
+            industryProjectCounts[industryName] = [];
+          }
+          industryProjectCounts[industryName].push(projectCount);
+        }
+      });
+    }
+
     return {
       ...interpreter,
       tokens,
       freq,
       experienceLength,
       workExperienceYears: Number(workExperienceYears) || 0,
-      industrySummary: Array.isArray(industryClientSummary) ? industryClientSummary : [],
+      industrySummary: normalizedIndustrySummary,
       flags: typeof flags === 'object'&& flags !== null ? flags : {},
       summaries: {
         work: workExperienceSummary,
@@ -413,13 +449,42 @@ function createInterpreterProfiles(rawData) {
     profiles,
     stats: {
       maxIndustryValueByKey,
-      maxExperienceLength: Math.max(maxExperienceLength, 1)
+      maxExperienceLength: Math.max(maxExperienceLength, 1),
+      industryProjectMedians: Object.fromEntries(
+        Object.entries(industryProjectCounts).map(([industry, counts]) => {
+          if (!Array.isArray(counts) || counts.length === 0) {
+            return [industry, 5];
+          }
+          const sorted = counts
+            .map((value) => Number.isFinite(value) ? value : Number.parseFloat(`${value || 0}`))
+            .filter((value) => Number.isFinite(value))
+            .sort((a, b) => a - b);
+          if (sorted.length === 0) {
+            return [industry, 5];
+          }
+          const mid = Math.floor(sorted.length / 2);
+          const median = sorted.length % 2 === 0
+            ? (sorted[mid - 1] + sorted[mid]) / 2
+            : sorted[mid];
+          return [industry, median > 0 ? median : 5];
+        })
+      )
     }
   };
 }
 
 const rawInterpreters = loadInterpreterData();
 const { profiles: interpreterProfiles, stats } = createInterpreterProfiles(rawInterpreters);
+const industryBenchmarksFromFile = (() => {
+  try {
+    const raw = fs.readFileSync(INDUSTRY_BENCHMARK_PATH, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (error) {
+    console.warn('산업 중위값 파일을 읽을 수 없습니다. 기본값을 사용합니다.', error);
+    return {};
+  }
+})();
 
 function resolveIndustryKey(industry) {
   if (typeof industry !== 'string'|| industry.trim().length === 0) {
@@ -528,6 +593,17 @@ async function recommendInterpreters(payload = {}) {
   const normalizedInterpretationTypes = toNormalizedArray(interpretationTypes);
   const normalizedIndustries = toNormalizedArray(industries);
   const normalizedPriorities = toNormalizedArray(priorities);
+
+  const normalizedExperienceLevel = (typeof experienceLevel === 'string' ? experienceLevel.trim() : '').replace(/\s+/g, '');
+  const EXPERIENCE_LEVEL_RULES = {
+    '2년이하': { min: 0, max: 2 },
+    '3~5년': { min: 3, max: 5 },
+    '5년~10년': { min: 5, max: 10 },
+    '10년이상': { min: 10, max: Number.POSITIVE_INFINITY }
+  };
+  const experienceRule = EXPERIENCE_LEVEL_RULES[normalizedExperienceLevel] || null;
+  const minExperienceRequired = experienceRule ? experienceRule.min : null;
+  const maxExperienceAllowed = experienceRule ? experienceRule.max : null;
   const safeRequiredPeople = Number.isFinite(requiredPeople) ? Number(requiredPeople) : 0;
   const requiredFlags = extractRequiredFlags(additionalRequests);
 
@@ -546,13 +622,6 @@ async function recommendInterpreters(payload = {}) {
   const queryFreq = buildFrequency(queryTokens);
 
   let candidates = interpreterProfiles;
-
-  if (requiredFlags.length > 0) {
-    const flagFiltered = interpreterProfiles.filter((interpreter) => meetsFlagRequirements(interpreter, requiredFlags));
-    if (flagFiltered.length > 0) {
-      candidates = flagFiltered;
-    }
-  }
 
   if (normalizedIndustries.length > 0) {
     let filteredCandidates = [];
@@ -578,10 +647,37 @@ async function recommendInterpreters(payload = {}) {
     }
   }
 
+  if (minExperienceRequired !== null || maxExperienceAllowed !== null) {
+    const experienceFiltered = candidates.filter((interpreter) => {
+      const years = Number.isFinite(interpreter.workExperienceYears) ? interpreter.workExperienceYears : 0;
+      if (minExperienceRequired !== null && years < minExperienceRequired) {
+        return false;
+      }
+      if (maxExperienceAllowed !== null && years > maxExperienceAllowed) {
+        return false;
+      }
+      return true;
+    });
+    if (experienceFiltered.length > 0) {
+      if (experienceFiltered.length !== candidates.length) {
+        const removedCount = candidates.length - experienceFiltered.length;
+        console.log(`경력 필터 적용: 최소 ${minExperienceRequired ?? '-'}년 ~ 최대 ${maxExperienceAllowed ?? '-'}년, ${removedCount}명 제외`);
+      }
+      candidates = experienceFiltered;
+    }
+  }
+
   if (normalizedInterpretationTypes.length > 0) {
     const typeFiltered = candidates.filter((interpreter) => countTypeMatches(interpreter, normalizedInterpretationTypes).length > 0);
     if (typeFiltered.length > 0) {
       candidates = typeFiltered;
+    }
+  }
+
+  if (requiredFlags.length > 0) {
+    const flagFiltered = candidates.filter((interpreter) => meetsFlagRequirements(interpreter, requiredFlags));
+    if (flagFiltered.length > 0) {
+      candidates = flagFiltered;
     }
   }
 
@@ -618,10 +714,26 @@ async function recommendInterpreters(payload = {}) {
     const industryScore = normalizedIndustries.length > 0
       ? industryCoverage.coverageRatio
       : 0.5;
-    const avgProjectsPerIndustry = normalizedIndustries.length > 0
-      ? industryCoverage.totalProjectCount / normalizedIndustries.length
-      : 0;
-    const industryProjectScore = Math.min(avgProjectsPerIndustry / 5, 1); // normalize: 5건 이상이면 만점
+
+    let projectScoreSum = 0;
+    let projectScoreCount = 0;
+    const industryBenchmarks = Object.keys(industryBenchmarksFromFile || {}).length > 0
+      ? industryBenchmarksFromFile
+      : (stats.industryProjectMedians || {});
+
+    (industryCoverage.details || []).forEach(({ industry, projectCount }) => {
+      if (typeof industry !== 'string') return;
+      const numericCount = Number(projectCount) || 0;
+      const benchmark = Number(industryBenchmarks[industry]) || 5;
+      if (benchmark <= 0) return;
+      const ratio = Math.min(numericCount / benchmark, 1);
+      projectScoreSum += ratio;
+      projectScoreCount += 1;
+    });
+
+    const industryProjectScore = projectScoreCount > 0
+      ? projectScoreSum / projectScoreCount
+      : (normalizedIndustries.length > 0 ? 0 : 0.5);
 
     const faissScore = faissScores[interpreter.talentId];
     const fallbackSimilarity = cosineSimilarity(interpreter.freq, queryFreq);
@@ -724,6 +836,7 @@ async function recommendInterpreters(payload = {}) {
     const llmScoresObj = llmResult.scores || {};
     const explanations = llmResult.explanations || {};
     const decayFactor = Number(llmResult.decay_factor);
+    const llmProvidedScores = Object.values(llmScoresObj || {}).some((value) => Number.isFinite(Number(value)));
 
     const fallbackAttributeScores = {
       expertise: ((item.industryScore + item.industryProjectScore) / 2) * 100,
@@ -749,6 +862,10 @@ async function recommendInterpreters(payload = {}) {
       accuracy: clampScore(llmScoresObj.accuracy_score, fallbackAttributeScores.accuracy),
       targetFit: clampScore(llmScoresObj.target_industry_fit_score, fallbackAttributeScores.targetFit)
     };
+
+    if (!llmProvidedScores) {
+      console.warn(`LLM 속성 점수 없음 → Fallback 사용: talentId=${interpreter.talentId || 'unknown'}`);
+    }
 
     const weightedAttributeSum = Object.entries(attributeScores).reduce((sum, [key, value]) => (
       sum + (attributeWeights[key] || 1) * value

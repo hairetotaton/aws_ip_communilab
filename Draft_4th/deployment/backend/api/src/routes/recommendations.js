@@ -139,7 +139,10 @@ router.post('/', async (req, res) => {
       try {
         const result = await recommendInterpreters(recommendationInput);
 
-        const interpretersForReport = (result.recommendations || []).map((item, index) => ({
+        const sortedRecommendations = [...(result.recommendations || [])]
+          .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+
+        const interpretersForReport = sortedRecommendations.map((item, index) => ({
           rank: index + 1,
           name: item.name,
           talentId: item.talentId,
@@ -150,13 +153,17 @@ router.post('/', async (req, res) => {
             experienceScore: item.experienceScore,
             ratingScore: item.ratingScore
           },
+          attributeScores: item.attributeScores || {},
           priorityBreakdown: item.priorityBreakdown || {},
           matchedIndustries: item.matchedIndustries || [],
           matchedLanguages: item.matchedLanguages || [],
           matchedInterpretationTypes: item.matchedInterpretationTypes || [],
           reasons: item.reasons || [],
           clientFeedbackText: item.profile?.clientFeedbackText,
-          comlabFeedbackText: item.profile?.comlabFeedbackText
+          comlabFeedbackText: item.profile?.comlabFeedbackText,
+          profile: item.profile || {},
+          profileSummary: item.interpreter?.summaries || {},
+          interpreter: item.interpreter || {}
         }));
 
         if (interpretersForReport.length === 0) {

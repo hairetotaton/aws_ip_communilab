@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Query the pre-computed FAISS index for interpreter similarity."""from __future__ import annotations
+"""Query the pre-computed FAISS index for interpreter similarity."""
+from __future__ import annotations
 
 import json
 import os
@@ -127,7 +128,8 @@ def main() -> None:
         print(json.dumps({"error": "Invalid JSON"}))
         return
 
-    query_text = payload.get('query') or ''candidate_ids = payload.get('candidate_ids') or []
+    query_text = payload.get('query') or ''
+    candidate_ids = payload.get('candidate_ids') or []
     top_k = payload.get('top_k') or 20
     try:
         top_k = int(top_k)

@@ -8,7 +8,6 @@ import InfoPanel from './components/InfoPanel';
 import SignUpForm from './components/SignUpForm';
 import GeneratingReportPage from './pages/GeneratingReportPage';
 import ProjectInfoForm from './pages/ProjectInfoForm';
-import RecommendationReportPage from './pages/RecommendationReportPage';
 import { setupAxiosDefaults } from './config/axios-config';
 
 export interface ClientData {
@@ -24,7 +23,7 @@ export interface ClientData {
 
 // Beautiful UI Component - Original Client Portal
 const BeautifulClientPortal: React.FC = () => {
-  const [currentStep, setCurrentStep] = useState<'signup'| 'project'| 'generating'| 'recommendations'>('signup');
+  const [currentStep, setCurrentStep] = useState<'signup' | 'project' | 'generating'>('signup');
   const [clientData, setClientData] = useState<ClientData | null>(null);
   const [projectFormData, setProjectFormData] = useState<any | null>(null);
   const [recommendationResult, setRecommendationResult] = useState<{ html: string; url: string } | null>(null);
@@ -68,8 +67,7 @@ const BeautifulClientPortal: React.FC = () => {
         url
       };
     });
-
-    setCurrentStep('recommendations');
+    setCurrentStep('generating');
   }, []);
 
   const clearRecommendationResult = useCallback(() => {
@@ -92,26 +90,6 @@ const BeautifulClientPortal: React.FC = () => {
   console.log('Render check - currentStep:', currentStep, 'clientData:', clientData);
   console.log('Recommendation data:', recommendationResult);
   
-  if (currentStep === 'recommendations'&& recommendationResult && recommendationResult.url && clientData) {
-    return (
-      <RecommendationReportPage
-        client={clientData}
-        projectInput={projectFormData}
-        reportUrl={recommendationResult.url}
-        onRestart={() => {
-          clearRecommendationResult();
-          setProjectFormData(null);
-          setCurrentStep('signup');
-          setClientData(null);
-        }}
-        onBackToProject={() => {
-          clearRecommendationResult();
-          setCurrentStep('project');
-        }}
-      />
-    );
-  }
-
   // Render project form if in project step
   if (currentStep === 'project'&& clientData) {
     console.log('Rendering ProjectInfoForm');
@@ -130,7 +108,23 @@ const BeautifulClientPortal: React.FC = () => {
   }
 
   if (currentStep === 'generating') {
-    return <GeneratingReportPage companyName={clientData?.companyName} />;
+    return (
+      <GeneratingReportPage
+        companyName={clientData?.companyName}
+        reportUrl={recommendationResult?.url}
+        isGenerating={!recommendationResult}
+        onRestart={() => {
+          clearRecommendationResult();
+          setProjectFormData(null);
+          setCurrentStep('signup');
+          setClientData(null);
+        }}
+        onBackToProject={() => {
+          clearRecommendationResult();
+          setCurrentStep('project');
+        }}
+      />
+    );
   }
 
   // Render the Beautiful UI signup form
