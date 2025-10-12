@@ -258,7 +258,10 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
           const jobStatus = statusResponse?.data?.status;
 
           if (jobStatus === 'completed') {
-            return statusResponse.data;
+            return {
+              ...statusResponse.data,
+              jobId
+            };
           }
 
           if (jobStatus === 'failed') {
@@ -314,6 +317,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
       });
 
       let recommendationHtml: string | null = null;
+      let resolvedJobId: string | null = null;
 
       if (typeof recommendationResponse?.data === 'string') {
         recommendationHtml = recommendationResponse.data;
@@ -328,6 +332,7 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
 
         const jobResult = await pollRecommendationResult(jobId);
         recommendationHtml = jobResult?.html;
+        resolvedJobId = jobResult?.jobId || jobId;
       }
 
       if (!recommendationHtml || typeof recommendationHtml !== 'string') {
@@ -340,7 +345,8 @@ const ProjectInfoForm: React.FC<ProjectInfoFormProps> = ({ clientId, onSubmit, o
       onSubmit?.({
         projectInput: projectRequestPayload,
         projectRequest: projectRequestResponse.data?.data,
-        recommendationHtml
+        recommendationHtml,
+        jobId: resolvedJobId || undefined
       });
     } catch (error) {
       console.error('Error submitting form:', error);

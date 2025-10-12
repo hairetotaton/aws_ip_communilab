@@ -19,7 +19,8 @@ RUN pip3 install --no-cache-dir \
     faiss-cpu \
     langchain-community \
     pandas \
-    psycopg2-binary
+    psycopg2-binary \
+    python-docx
 
 # 패키지 정보 복사 및 의존성 설치
 COPY package*.json ./
@@ -30,6 +31,7 @@ COPY src/ ./src/
 COPY public/ ./public/
 COPY data/ ./data/
 COPY python/ ./python/
+COPY templates/ ./templates/
 
 # 환경 변수 설정
 ENV NODE_ENV=production

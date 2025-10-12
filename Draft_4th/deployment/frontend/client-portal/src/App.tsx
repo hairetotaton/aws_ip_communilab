@@ -26,7 +26,7 @@ const BeautifulClientPortal: React.FC = () => {
   const [currentStep, setCurrentStep] = useState<'signup' | 'project' | 'generating'>('signup');
   const [clientData, setClientData] = useState<ClientData | null>(null);
   const [projectFormData, setProjectFormData] = useState<any | null>(null);
-  const [recommendationResult, setRecommendationResult] = useState<{ html: string; url: string } | null>(null);
+  const [recommendationResult, setRecommendationResult] = useState<{ html: string; url: string; jobId?: string } | null>(null);
 
   // Force reset to initial state on component mount
   useEffect(() => {
@@ -64,7 +64,8 @@ const BeautifulClientPortal: React.FC = () => {
       }
       return {
         html: projectData.recommendationHtml,
-        url
+        url,
+        jobId: projectData.jobId
       };
     });
     setCurrentStep('generating');
@@ -112,6 +113,7 @@ const BeautifulClientPortal: React.FC = () => {
       <GeneratingReportPage
         companyName={clientData?.companyName}
         reportUrl={recommendationResult?.url}
+        jobId={recommendationResult?.jobId}
         isGenerating={!recommendationResult}
         onRestart={() => {
           clearRecommendationResult();

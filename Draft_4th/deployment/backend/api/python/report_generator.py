@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from html import escape
 from typing import Any, Dict, List, Optional
@@ -506,8 +507,13 @@ def _build_interpreter_entry(raw: Dict[str, Any], project: Dict[str, Any], metri
 
     context = _build_profile_context(raw, project, fallback_score_dict)
 
-    overview_text = _generate_overview_text(raw, project, context)
-    evaluation_text = _generate_evaluation_text(raw, project, context)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        future_overview = executor.submit(_generate_overview_text, raw, project, context)
+        future_evaluation = executor.submit(_generate_evaluation_text, raw, project, context)
+        overview_text = future_overview.result()
+        evaluation_text = future_evaluation.result()
+        overview_text_plain = overview_text.strip() if overview_text else None
+        evaluation_text_plain = None
 
     # Parse LLM scores from evaluation text
     llm_scores = {}
@@ -515,6 +521,7 @@ def _build_interpreter_entry(raw: Dict[str, Any], project: Dict[str, Any], metri
         llm_scores = _parse_llm_scores(evaluation_text)
         # Remove SCORES section from display text
         evaluation_text = _remove_scores_section(evaluation_text)
+        evaluation_text_plain = evaluation_text.strip()
 
     # Build final score_dict: prioritize LLM scores, fallback to original
     final_score_dict = {
@@ -529,18 +536,27 @@ def _build_interpreter_entry(raw: Dict[str, Any], project: Dict[str, Any], metri
     if overview_text:
         overview_html = _html_from_lines(overview_text)
     else:
-        overview_html = _html_from_lines(
-            "\n".join([
-                "본 보고서는 CommuniLab이 선별한 최고의 통역사를 제안하기 위한 문서입니다.",
-                f"추천 순위 {raw.get('rank', 0)}위 {raw.get('name', '통역사')} 통역사를 핵심 후보로 제시합니다.",
-                "핵심 역량 점수와 레이더 차트를 통해 통역사의 강점을 시각화했습니다."
-            ])
-        )
+        default_overview_lines = [
+            "본 보고서는 CommuniLab이 선별한 최고의 통역사를 제안하기 위한 문서입니다.",
+            f"추천 순위 {raw.get('rank', 0)}위 {raw.get('name', '통역사')} 통역사를 핵심 후보로 제시합니다.",
+            "핵심 역량 점수와 레이더 차트를 통해 통역사의 강점을 시각화했습니다."
+        ]
+        overview_text_plain = "\n".join(default_overview_lines)
+        overview_html = _html_from_lines(overview_text_plain)
 
     if evaluation_text:
         sections_html = _html_from_paragraphs(evaluation_text)
     else:
         sections_html = _sections_to_html(sections)
+        fallback_paragraphs = [
+            sections[key] for key in ["expertise", "accuracy", "experience", "reliability", "target", "recommendation", "overall"]
+            if sections.get(key)
+        ]
+        evaluation_text_plain = "\n\n".join(fallback_paragraphs)
+    if overview_text_plain is None:
+        overview_text_plain = overview_text.strip() if overview_text else ""
+    if evaluation_text_plain is None:
+        evaluation_text_plain = evaluation_text.strip() if evaluation_text else ""
 
     metric_values = [final_score_dict[metric] for metric in metric_order]
 
@@ -548,11 +564,14 @@ def _build_interpreter_entry(raw: Dict[str, Any], project: Dict[str, Any], metri
         "rank": raw.get("rank", 0),
         "name": raw.get("name", "통역사"),
         "overview_html": overview_html,
+        "overview_text": overview_text_plain,
         "sections_html": sections_html,
+        "evaluation_text": evaluation_text_plain,
         "score_rows_html": _build_score_rows(final_score_dict, metric_order),
         "score_dict": final_score_dict,
         "chart_values": metric_values,
         "priority_items": priority_items,
+        "summary_fragments": summary_fragments
     }
 
 
@@ -1067,14 +1086,29 @@ def main() -> None:
             "<!DOCTYPE html><html lang=\"ko\"><head><meta charset=\"UTF-8\"/>"
             "<title>추천 보고서</title></head><body><h1>추천 결과가 없습니다.</h1></body></html>"
         )
-        print(fallback_html)
+        print(json.dumps({"html": fallback_html, "placeholders": {}}, ensure_ascii=False))
         return
 
     priority_items = _ensure_list(project.get("priorities"))
     metric_order = _resolve_metric_order(priority_items)
 
-    # Build entries for all interpreters
-    entries = [_build_interpreter_entry(interpreter, project, metric_order) for interpreter in interpreters[:2]]
+    max_entries = min(len(interpreters), 2)
+    entries: List[Optional[Dict[str, Any]]] = [None] * max_entries
+
+    with ThreadPoolExecutor(max_workers=max_entries + 1) as executor:
+        future_to_index = {
+            executor.submit(_build_interpreter_entry, interpreters[index], project, metric_order): index
+            for index in range(max_entries)
+        }
+        overview_future = executor.submit(_generate_comprehensive_overview, project, interpreters[:2]) if max_entries >= 2 else None
+
+        for future in as_completed(future_to_index):
+            index = future_to_index[future]
+            entries[index] = future.result()
+
+        comprehensive_overview_text = overview_future.result() if overview_future else None
+
+    entries = [entry for entry in entries if entry]
 
     # Enforce rank consistency: 1순위 점수 >= 2순위 점수
     if len(entries) >= 2:
@@ -1092,22 +1126,84 @@ def main() -> None:
         secondary["chart_values"] = [secondary["score_dict"][m] for m in metric_order]
         secondary["score_rows_html"] = _build_score_rows(secondary["score_dict"], metric_order)
 
-    # Generate comprehensive overview for both interpreters
-    comprehensive_overview_text = _generate_comprehensive_overview(project, interpreters[:2])
     if comprehensive_overview_text:
+        overview_text_plain = comprehensive_overview_text.strip()
         overview_html = _html_from_lines(comprehensive_overview_text)
     else:
-        # Fallback to default overview
-        overview_html = _html_from_lines(
-            "\n".join([
-                "본 보고서는 프로젝트 요구사항에 최적화된 통역사 2명을 추천합니다.",
-                f"1순위 {interpreters[0].get('name', '통역사')}과 2순위 {interpreters[1].get('name', '통역사') if len(interpreters) > 1 else '후보'}를 선정했습니다.",
-                "각 후보의 역량을 5가지 평가 항목으로 분석하고 레이더 차트로 비교했습니다."
-            ])
-        )
+        primary_name = entries[0]["name"] if entries else "통역사"
+        secondary_name = entries[1]["name"] if len(entries) > 1 else "후보"
+        default_overview_lines = [
+            "본 보고서는 프로젝트 요구사항에 최적화된 통역사 2명을 추천합니다.",
+            f"1순위 {primary_name}과 2순위 {secondary_name}를 선정했습니다.",
+            "각 후보의 역량을 5가지 평가 항목으로 분석하고 레이더 차트로 비교했습니다."
+        ]
+        overview_text_plain = "\n".join(default_overview_lines)
+        overview_html = _html_from_lines(overview_text_plain)
 
     html = _render_html(project, entries, metric_order, overview_html)
-    print(html)
+
+    primary_entry = entries[0] if entries else None
+    secondary_entry = entries[1] if len(entries) > 1 else None
+
+    def _score_to_str(value: Any) -> str:
+        if value is None:
+            return "-"
+        if isinstance(value, (int, float)):
+            return str(int(round(value)))
+        return str(value)
+
+    comparison_lines: List[str] = []
+    if primary_entry and primary_entry.get("summary_fragments"):
+        comparison_lines.append(
+            f"{primary_entry['name']}: " + "; ".join(primary_entry["summary_fragments"])
+        )
+    if secondary_entry and secondary_entry.get("summary_fragments"):
+        comparison_lines.append(
+            f"{secondary_entry['name']}: " + "; ".join(secondary_entry["summary_fragments"])
+        )
+    comparison_summary_plain = "\n".join(comparison_lines)
+
+    metric_explanation_plain = "\n".join(
+        f"{METRIC_LABELS[key]}: {METRIC_DESCRIPTIONS[key]}"
+        for key in metric_order
+    )
+
+    attribute_placeholder_map = [
+        ("expertise", "expertise"),
+        ("accuracy", "accuracy"),
+        ("experience", "experience"),
+        ("reliability", "reliability"),
+        ("target_fit", "targetFit"),
+        ("overall", "overall"),
+    ]
+
+    project_title = project.get("eventType") or project.get("projectName") or "CommuniLab 추천 프로젝트"
+    project_date = project.get("eventDate") or datetime.utcnow().strftime("%Y-%m-%d")
+
+    docx_placeholders = {
+        "{{project_title}}": project_title,
+        "{{project_date}}": project_date,
+        "{{overview_text}}": overview_text_plain,
+        "{{comparison_summary}}": comparison_summary_plain,
+        "{{metric_explanation}}": metric_explanation_plain,
+        "{{primary.name}}": primary_entry["name"] if primary_entry else "선정되지 않음",
+        "{{secondary.name}}": secondary_entry["name"] if secondary_entry else "선정되지 않음",
+        "{{primary.evaluation_text}}": (primary_entry.get("evaluation_text") if primary_entry else "") or "",
+        "{{secondary.evaluation_text}}": (secondary_entry.get("evaluation_text") if secondary_entry else "") or "",
+    }
+
+    primary_scores = primary_entry["score_dict"] if primary_entry else {}
+    secondary_scores = secondary_entry["score_dict"] if secondary_entry else {}
+
+    for placeholder, score_key in attribute_placeholder_map:
+        docx_placeholders[f"{{{{primary.attribute_scores.{placeholder}}}}}"] = _score_to_str(primary_scores.get(score_key))
+        docx_placeholders[f"{{{{secondary.attribute_scores.{placeholder}}}}}"] = _score_to_str(secondary_scores.get(score_key))
+
+    output_payload = {
+        "html": html,
+        "placeholders": docx_placeholders
+    }
+    print(json.dumps(output_payload, ensure_ascii=False))
 
 
 if __name__ == "__main__":

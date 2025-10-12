@@ -8,16 +8,23 @@ from typing import List
 
 import requests
 
-OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://54.80.195.41:11434")
+EMBEDDING_HOST = os.getenv("EMBEDDING_HOST")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "bge-m3")
+
+if not EMBEDDING_HOST:
+    raise RuntimeError(
+        "EMBEDDING_HOST environment variable must be set. "
+        "Update your deployment configuration (e.g., .env) with EMBEDDING_HOST=http(s)://<host>."
+    )
 
 
 class OllamaEmbeddings:
     """Minimal client for the Ollama embedding endpoint."""
 
-    def __init__(self, model: str = OLLAMA_MODEL, host: str = OLLAMA_HOST) -> None:
+    def __init__(self, model: str = OLLAMA_MODEL, host: str = EMBEDDING_HOST) -> None:
         self.model = model
-        self.url = f"{host}/api/embeddings"
+        normalized_host = host.rstrip("/")
+        self.url = f"{normalized_host}/api/embeddings"
 
     def embed(self, text: str) -> List[float]:
         payload = {"model": self.model, "prompt": text}

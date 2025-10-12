@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
+import apiClient from '../config/axios-config';
 
 interface GeneratingReportPageProps {
   companyName?: string;
   reportUrl?: string | null;
   isGenerating?: boolean;
+  jobId?: string;
   onRestart?: () => void;
   onBackToProject?: () => void;
 }
@@ -12,9 +14,43 @@ const GeneratingReportPage: React.FC<GeneratingReportPageProps> = ({
   companyName,
   reportUrl,
   isGenerating = true,
+  jobId,
   onRestart,
   onBackToProject
 }) => {
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  const handleDownloadDocx = async () => {
+    if (!jobId || !reportUrl) {
+      return;
+    }
+
+    try {
+      setIsDownloading(true);
+      const response = await apiClient.get(`/recommendations/${jobId}/docx`, {
+        responseType: 'blob'
+      });
+
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      });
+      const downloadUrl = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = `communilab-report-${jobId}.docx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(downloadUrl);
+    } catch (error) {
+      console.error('DOCX 다운로드 실패:', error);
+      alert('DOCX 보고서를 다운로드할 수 없습니다. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-white font-sans">
       <section className="grid min-h-screen grid-cols-1 overflow-hidden lg:grid-cols-[35%_65%]">
@@ -43,8 +79,31 @@ const GeneratingReportPage: React.FC<GeneratingReportPageProps> = ({
 
         <div className="flex flex-col justify-start bg-white text-black">
           <div className="rounded-2xl border border-transparent bg-white shadow-none !px-[35px] !py-[35px] lg:!ml-[35px] lg:!mr-[35px] lg:!mt-[35px]">
-            <h2 className="text-4xl font-bold text-gray-800">추천 보고서</h2>
-            <p className="mt-4 text-lg text-gray-600">{companyName ? `${companyName}` : '고객사'}에 최적의 통역사를 추천합니다.</p>
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div>
+                <h2 className="text-4xl font-bold text-gray-800">추천 보고서</h2>
+                <p className="mt-2 text-lg text-gray-600">{companyName ? `${companyName}` : '고객사'}에 최적의 통역사를 추천합니다.</p>
+              </div>
+              {jobId && reportUrl && (
+                <button
+                  type="button"
+                  onClick={handleDownloadDocx}
+                  disabled={isDownloading}
+                  className="flex items-center gap-2 rounded-full border border-blue-500 px-4 py-2 text-sm font-semibold text-blue-600 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:border-blue-200 disabled:text-blue-300"
+                  aria-label="DOCX 보고서 다운로드"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    className="h-5 w-5"
+                  >
+                    <path d="M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9.5L14.5 2H6zm0 2h8v5h5v11H6V4zm6 8a1 1 0 0 0-1 1v3.586l-.793-.793a1 1 0 0 0-1.414 1.414l2.5 2.5a1 1 0 0 0 1.414 0l2.5-2.5a1 1 0 0 0-1.414-1.414L13 16.586V13a1 1 0 0 0-1-1z" />
+                  </svg>
+                  <span>{isDownloading ? '다운로드 중...' : 'DOCX 다운로드'}</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="mt-6 flex-1 overflow-hidden rounded-2xl border border-transparent bg-white shadow-sm lg:!ml-[35px] lg:!mr-[35px]">

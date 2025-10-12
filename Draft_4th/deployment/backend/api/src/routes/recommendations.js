@@ -4,10 +4,51 @@ const { recommendInterpreters } = require('../services/recommendationService');
 const path = require('path');
 const { spawn } = require('child_process');
 const { randomUUID } = require('crypto');
+const os = require('os');
+const fsPromises = require('fs/promises');
 
 const PYTHON_EXEC = process.env.PYTHON_PATH || 'python3';
 const REPORT_GENERATOR_PATH = path.join(__dirname, '..', '..', 'python', 'report_generator.py');
 const JOB_TTL_MS = Number(process.env.RECOMMENDATION_JOB_TTL_MS || 1000 * 60 * 60); // default 1hr
+const DOCX_TEMPLATE_PATH = path.join(__dirname, '..', '..', 'templates', 'recommendation_template.docx');
+const DOCX_GENERATOR_PATH = path.join(__dirname, '..', '..', 'python', 'docx_report_generator.py');
+
+const METRIC_DETAILS = [
+  {
+    key: 'expertise',
+    label: '전문성',
+    description: '전문 분야 지식과 전문 용어 이해도를 평가합니다.'
+  },
+  {
+    key: 'accuracy',
+    label: '정확성',
+    description: '의미 전달 충실도와 발화 명료성을 측정합니다.'
+  },
+  {
+    key: 'experience',
+    label: '경력',
+    description: '프로젝트 수행 경험의 양과 최신성을 반영합니다.'
+  },
+  {
+    key: 'reliability',
+    label: '신뢰성',
+    description: '협업 태도, 준비성, 일정 준수 능력을 평가합니다.'
+  },
+  {
+    key: 'targetFit',
+    label: '타깃 업계 적합성',
+    description: '요구 산업과의 적합도를 종합적으로 분석합니다.'
+  }
+];
+
+const ATTRIBUTE_PLACEHOLDERS = [
+  { placeholder: 'expertise', prop: 'expertise' },
+  { placeholder: 'accuracy', prop: 'accuracy' },
+  { placeholder: 'experience', prop: 'experience' },
+  { placeholder: 'reliability', prop: 'reliability' },
+  { placeholder: 'target_fit', prop: 'targetFit' },
+  { placeholder: 'overall', prop: 'overall' }
+];
 
 const recommendationJobs = new Map();
 
@@ -48,19 +89,206 @@ function generateReport(project, interpreters) {
         return reject(error);
       }
 
-      if (!stdout.trim()) {
+      const trimmed = stdout.trim();
+      if (!trimmed) {
         const error = new Error('Report generator produced empty output');
         error.detail = stderr;
         return reject(error);
       }
 
-      resolve(stdout);
+      try {
+        const parsed = JSON.parse(trimmed);
+        resolve({
+          html: parsed.html || '',
+          placeholders: parsed.placeholders || null
+        });
+      } catch (_jsonError) {
+        resolve({
+          html: trimmed,
+          placeholders: null
+        });
+      }
     });
 
     const payload = { project, interpreters };
     subprocess.stdin.write(JSON.stringify(payload));
     subprocess.stdin.end();
   });
+}
+
+const formatScore = (value) => {
+  if (value === undefined || value === null || Number.isNaN(Number(value))) {
+    return '-';
+  }
+  return Number(value).toFixed(1);
+};
+
+const formatList = (items, placeholder = '정보 없음') => {
+  if (!Array.isArray(items) || items.length === 0) {
+    return placeholder;
+  }
+  const normalized = items
+    .map((item) => {
+      if (item === null || item === undefined) {
+        return null;
+      }
+      if (typeof item === 'string' || typeof item === 'number') {
+        return String(item);
+      }
+      if (typeof item === 'object') {
+        return item.industry || item.language || item.type || item.name || item.label || null;
+      }
+      return null;
+    })
+    .filter((value) => typeof value === 'string' && value.trim().length > 0);
+
+  if (normalized.length === 0) {
+    return placeholder;
+  }
+
+  const uniqueValues = [...new Set(normalized.map((value) => value.trim()))];
+  return uniqueValues.join(', ');
+};
+
+const buildOverviewText = (project = {}, primary, secondary) => {
+  const industries = formatList(project.industries, '산업 정보 없음');
+  const languages = formatList(project.languages, '언어 정보 없음');
+  const priorities = formatList(project.priorities, '우선순위 정보 없음');
+  const requiredPeople = project.requiredPeople ? `${project.requiredPeople}명` : '미정';
+  const lines = [
+    `프로젝트 산업 분야: ${industries}`,
+    `통역 언어: ${languages}`,
+    `필요 인원: ${requiredPeople}`,
+    `우선순위 항목: ${priorities}`
+  ];
+  if (primary) {
+    lines.push(`1순위 추천: ${primary.name} (점수 ${formatScore(primary.score)})`);
+  }
+  if (secondary) {
+    lines.push(`2순위 추천: ${secondary.name} (점수 ${formatScore(secondary.score)})`);
+  }
+  return lines.join('\n');
+};
+
+const buildComparisonSummary = (project = {}, primary, secondary) => {
+  const parts = [];
+  if (primary) {
+    parts.push(`1순위 ${primary.name} 통역사는 ${formatList(primary.matchedIndustries, '산업 정보 없음')} 분야 경험과 ${formatList(primary.matchedLanguages, '언어 정보 없음')} 통역 이력을 보유하고 있습니다.`);
+  }
+  if (secondary) {
+    parts.push(`2순위 ${secondary.name} 통역사는 ${formatList(secondary.matchedIndustries, '산업 정보 없음')} 분야에서 강점을 보이며 ${formatList(secondary.matchedLanguages, '언어 정보 없음')} 통역 경험이 있습니다.`);
+  }
+  if (project.additionalRequests) {
+    parts.push(`추가 요청 사항: ${project.additionalRequests}`);
+  }
+  return parts.join('\n');
+};
+
+const buildMetricExplanation = () => METRIC_DETAILS
+  .map(({ label, description }) => `${label}: ${description}`)
+  .join('\n');
+
+const buildEvaluationText = (candidate, rankLabel = '') => {
+  if (!candidate) {
+    return `${rankLabel} 후보가 선택되지 않았습니다.`;
+  }
+  const reasonText = Array.isArray(candidate.reasons) && candidate.reasons.length > 0
+    ? `주요 근거: ${candidate.reasons.slice(0, 5).join('; ')}.`
+    : '';
+  const industries = formatList(candidate.matchedIndustries, '산업 정보 없음');
+  const languages = formatList(candidate.matchedLanguages, '언어 정보 없음');
+  const interpretationTypes = formatList(candidate.matchedInterpretationTypes, '유형 정보 없음');
+  const scoreLine = `가중치 기반 점수: ${formatScore(candidate.score)}점 (유사도 ${formatScore(candidate.similarityScore)} 포함).`;
+  return [
+    `${candidate.name} 통역사는 ${industries} 분야 경험과 ${languages} 통역 역량을 보유하고 있습니다.`,
+    `주요 통역 유형: ${interpretationTypes}.`,
+    reasonText,
+    scoreLine
+  ].filter(Boolean).join('\n');
+};
+
+const buildPlaceholderMapping = (jobId, job) => {
+  if (job.docxPlaceholders && typeof job.docxPlaceholders === 'object') {
+    return Object.fromEntries(
+      Object.entries(job.docxPlaceholders).map(([key, value]) => [
+        key,
+        value === undefined || value === null ? '' : String(value)
+      ])
+    );
+  }
+
+  const project = job.recommendationInput || {};
+  const primary = job.interpreters?.[0] || null;
+  const secondary = job.interpreters?.[1] || null;
+
+  const projectTitle = project.eventType || 'CommuniLab 추천 프로젝트';
+  const projectDate = project.eventDate || new Date().toISOString().split('T')[0];
+
+  const placeholders = {
+    '{{project_title}}': projectTitle,
+    '{{project_date}}': projectDate,
+    '{{overview_text}}': buildOverviewText(project, primary, secondary),
+    '{{comparison_summary}}': buildComparisonSummary(project, primary, secondary),
+    '{{metric_explanation}}': buildMetricExplanation(),
+    '{{primary.name}}': primary?.name || '선정되지 않음',
+    '{{secondary.name}}': secondary?.name || '선정되지 않음',
+    '{{primary.evaluation_text}}': buildEvaluationText(primary, '1순위'),
+    '{{secondary.evaluation_text}}': buildEvaluationText(secondary, '2순위')
+  };
+
+  ATTRIBUTE_PLACEHOLDERS.forEach(({ placeholder, prop }) => {
+    placeholders[`{{primary.attribute_scores.${placeholder}}}`] = formatScore(primary?.attributeScores?.[prop]);
+    placeholders[`{{secondary.attribute_scores.${placeholder}}}`] = secondary
+      ? formatScore(secondary.attributeScores?.[prop])
+      : '-';
+  });
+
+  return placeholders;
+};
+
+async function generateDocxDocument(jobId, job) {
+  if (!DOCX_TEMPLATE_PATH) {
+    throw new Error('DOCX 템플릿 경로가 설정되지 않았습니다.');
+  }
+
+  const placeholders = buildPlaceholderMapping(jobId, job);
+  const tempDir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'communilab-docx-'));
+  const outputPath = path.join(tempDir, `communilab-report-${jobId}.docx`);
+
+  await new Promise((resolve, reject) => {
+    const subprocess = spawn(PYTHON_EXEC, [DOCX_GENERATOR_PATH, DOCX_TEMPLATE_PATH, outputPath], {
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+
+    let stderr = '';
+
+    subprocess.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+
+    subprocess.on('error', (error) => {
+      reject(error);
+    });
+
+    subprocess.on('close', (code) => {
+      if (code !== 0) {
+        return reject(new Error(stderr || `DOCX generator exited with code ${code}`));
+      }
+      resolve();
+    });
+
+    subprocess.stdin.write(JSON.stringify({ placeholders }));
+    subprocess.stdin.end();
+  });
+
+  const buffer = await fsPromises.readFile(outputPath);
+  await fsPromises
+    .rm(outputPath, { force: true })
+    .catch(() => {});
+  await fsPromises
+    .rm(tempDir, { recursive: true, force: true })
+    .catch(() => {});
+  return buffer;
 }
 
 router.post('/', async (req, res) => {
@@ -167,15 +395,15 @@ router.post('/', async (req, res) => {
         }));
 
         if (interpretersForReport.length === 0) {
-          recommendationJobs.set(jobId, {
-            status: 'failed',
-            createdAt: Date.now(),
-            error: '추천 결과가 없습니다.'});
+        recommendationJobs.set(jobId, {
+          status: 'failed',
+          createdAt: Date.now(),
+          error: '추천 결과가 없습니다.'});
           return;
         }
 
         const reportStart = process.hrtime.bigint();
-        const reportHtml = await generateReport({
+        const reportResult = await generateReport({
           eventType,
           industries,
           languages,
@@ -183,6 +411,8 @@ router.post('/', async (req, res) => {
           additionalRequests,
           requiredPeople
         }, interpretersForReport);
+        const reportHtml = reportResult.html;
+        const docxPlaceholders = reportResult.placeholders;
         const reportEnd = process.hrtime.bigint();
         const reportDurationMs = Number(reportEnd - reportStart) / 1_000_000;
 
@@ -195,12 +425,15 @@ router.post('/', async (req, res) => {
           status: 'completed',
           createdAt: Date.now(),
           html: reportHtml,
+          docxPlaceholders,
           recommendationInput,
           interpreters: interpretersForReport,
           durations: {
             totalMs: overallDurationMs,
             reportMs: reportDurationMs
-          }
+          },
+          htmlRetrieved: false,
+          docxRetrieved: false
         });
       } catch (jobError) {
         console.error('추천 보고서 생성 파이프라인 오류:', jobError);
@@ -250,7 +483,12 @@ router.get('/:jobId', (req, res) => {
       message: job.error || '추천 보고서 생성에 실패했습니다.'});
   }
 
-  recommendationJobs.delete(jobId);
+  job.htmlRetrieved = true;
+  if (job.docxRetrieved) {
+    recommendationJobs.delete(jobId);
+  } else {
+    recommendationJobs.set(jobId, job);
+  }
   return res.status(200).json({
     success: true,
     status: 'completed',
@@ -259,6 +497,55 @@ router.get('/:jobId', (req, res) => {
     interpreters: job.interpreters,
     durations: job.durations
   });
+});
+
+router.get('/:jobId/docx', async (req, res) => {
+  sweepExpiredJobs();
+
+  const { jobId } = req.params;
+  const job = recommendationJobs.get(jobId);
+
+  if (!job) {
+    return res.status(404).json({
+      success: false,
+      status: 'not_found',
+      message: '유효하지 않은 작업 ID 입니다.'});
+  }
+
+  if (job.status === 'pending') {
+    return res.status(202).json({
+      success: true,
+      status: 'pending'});
+  }
+
+  if (job.status === 'failed') {
+    recommendationJobs.delete(jobId);
+    return res.status(500).json({
+      success: false,
+      status: 'failed',
+      message: job.error || '추천 보고서 생성에 실패했습니다.'});
+  }
+
+  try {
+    const buffer = await generateDocxDocument(jobId, job);
+    job.docxRetrieved = true;
+    if (job.htmlRetrieved) {
+      recommendationJobs.delete(jobId);
+    } else {
+      recommendationJobs.set(jobId, job);
+    }
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename="communilab-report-${jobId}.docx"`);
+    return res.status(200).send(buffer);
+  } catch (error) {
+    console.error('DOCX 보고서 생성 실패:', error);
+    return res.status(500).json({
+      success: false,
+      status: 'failed',
+      message: 'DOCX 보고서를 생성하지 못했습니다.'
+    });
+  }
 });
 
 module.exports = router;
