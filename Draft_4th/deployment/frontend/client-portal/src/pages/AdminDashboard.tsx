@@ -258,7 +258,7 @@ const AdminDashboard: React.FC = () => {
         <section className="statistics-section">
           <h2>요약</h2>
           <div className="stats-grid summary-grid">
-            <div className="stat-card clients-card"><div className="stat-icon clients"></div><div className="stat-content"><h3>전체 클라이언트</h3><p className="stat-value">{dashboardData?.statistics.totalClients || 0}</p></div></div>
+            <div className="stat-card clients-card"><div className="stat-icon clients"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3b5bdb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><div className="stat-content"><h3>전체 클라이언트</h3><p className="stat-value">{dashboardData?.statistics.totalClients || 0}</p></div></div>
             <div className="stat-card activities-card"><div className="stat-content"><h3>최근 활동</h3><ul className="activities-inline-list">{(dashboardData?.recentActivities || []).slice(0, 5).map((activity) => (<li key={activity.id}><span className="activity-desc">{activity.description}</span><span className="activity-time-inline">{formatTimestamp(activity.timestamp)}</span></li>))}{(dashboardData?.recentActivities?.length || 0) === 0 && (<li className="activity-empty">최근 활동이 없습니다.</li>)}</ul></div></div>
           </div>
         </section>
