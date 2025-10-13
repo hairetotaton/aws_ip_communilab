@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { recommendInterpreters } = require('../services/recommendationService');
+const { generatePdfFromHtml } = require('../utils/pdfGenerator');
 const path = require('path');
 const { spawn } = require('child_process');
 const { randomUUID } = require('crypto');
@@ -433,7 +434,8 @@ router.post('/', async (req, res) => {
             reportMs: reportDurationMs
           },
           htmlRetrieved: false,
-          docxRetrieved: false
+          docxRetrieved: false,
+          pdfRetrieved: false
         });
       } catch (jobError) {
         console.error('추천 보고서 생성 파이프라인 오류:', jobError);
@@ -484,7 +486,7 @@ router.get('/:jobId', (req, res) => {
   }
 
   job.htmlRetrieved = true;
-  if (job.docxRetrieved) {
+  if (job.docxRetrieved && job.pdfRetrieved) {
     recommendationJobs.delete(jobId);
   } else {
     recommendationJobs.set(jobId, job);
@@ -529,7 +531,7 @@ router.get('/:jobId/docx', async (req, res) => {
   try {
     const buffer = await generateDocxDocument(jobId, job);
     job.docxRetrieved = true;
-    if (job.htmlRetrieved) {
+    if (job.htmlRetrieved && job.pdfRetrieved) {
       recommendationJobs.delete(jobId);
     } else {
       recommendationJobs.set(jobId, job);
@@ -544,6 +546,62 @@ router.get('/:jobId/docx', async (req, res) => {
       success: false,
       status: 'failed',
       message: 'DOCX 보고서를 생성하지 못했습니다.'
+    });
+  }
+});
+
+router.get('/:jobId/pdf', async (req, res) => {
+  sweepExpiredJobs();
+
+  const { jobId } = req.params;
+  const job = recommendationJobs.get(jobId);
+
+  if (!job) {
+    return res.status(404).json({
+      success: false,
+      status: 'not_found',
+      message: '유효하지 않은 작업 ID 입니다.'});
+  }
+
+  if (job.status === 'pending') {
+    return res.status(202).json({
+      success: true,
+      status: 'pending'});
+  }
+
+  if (job.status === 'failed') {
+    recommendationJobs.delete(jobId);
+    return res.status(500).json({
+      success: false,
+      status: 'failed',
+      message: job.error || '추천 보고서 생성에 실패했습니다.'});
+  }
+
+  if (!job.html) {
+    return res.status(500).json({
+      success: false,
+      status: 'missing_html',
+      message: 'PDF 생성에 필요한 HTML이 존재하지 않습니다.'});
+  }
+
+  try {
+    const pdfBuffer = await generatePdfFromHtml(job.html);
+    job.pdfRetrieved = true;
+    if (job.htmlRetrieved && job.docxRetrieved) {
+      recommendationJobs.delete(jobId);
+    } else {
+      recommendationJobs.set(jobId, job);
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="communilab-report-${jobId}.pdf"`);
+    return res.status(200).send(pdfBuffer);
+  } catch (error) {
+    console.error('PDF 보고서 생성 실패:', error);
+    return res.status(500).json({
+      success: false,
+      status: 'pdf_generation_failed',
+      message: 'PDF 보고서를 생성하지 못했습니다.'
     });
   }
 });

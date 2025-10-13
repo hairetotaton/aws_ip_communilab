@@ -10,7 +10,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     postgresql-client \
     python3 \
     python3-pip \
+    chromium \
+    fonts-noto-cjk \
+    fonts-noto-color-emoji \
+    libnss3 \
     && rm -rf /var/lib/apt/lists/*
+
+# Puppeteer 설정
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+ENV REPORT_PDF_SCALE=0.68
+ENV REPORT_PDF_VIEWPORT_WIDTH=1280
+ENV REPORT_PDF_VIEWPORT_HEIGHT=720
 
 # Python dependencies
 RUN pip3 install --no-cache-dir \

@@ -18,7 +18,8 @@ const GeneratingReportPage: React.FC<GeneratingReportPageProps> = ({
   onRestart,
   onBackToProject
 }) => {
-  const [isDownloading, setIsDownloading] = useState(false);
+  const [isDownloadingDocx, setIsDownloadingDocx] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   const handleDownloadDocx = async () => {
     if (!jobId || !reportUrl) {
@@ -26,7 +27,7 @@ const GeneratingReportPage: React.FC<GeneratingReportPageProps> = ({
     }
 
     try {
-      setIsDownloading(true);
+      setIsDownloadingDocx(true);
       const response = await apiClient.get(`/recommendations/${jobId}/docx`, {
         responseType: 'blob'
       });
@@ -47,7 +48,36 @@ const GeneratingReportPage: React.FC<GeneratingReportPageProps> = ({
       console.error('DOCX 다운로드 실패:', error);
       alert('DOCX 보고서를 다운로드할 수 없습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
-      setIsDownloading(false);
+      setIsDownloadingDocx(false);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!jobId) {
+      return;
+    }
+
+    try {
+      setIsDownloadingPdf(true);
+      const response = await apiClient.get(`/recommendations/${jobId}/pdf`, {
+        responseType: 'blob'
+      });
+
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const downloadUrl = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = `communilab-report-${jobId}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(downloadUrl);
+    } catch (error) {
+      console.error('PDF 다운로드 실패:', error);
+      alert('PDF 보고서를 다운로드할 수 없습니다. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setIsDownloadingPdf(false);
     }
   };
 
@@ -62,18 +92,40 @@ const GeneratingReportPage: React.FC<GeneratingReportPageProps> = ({
               <h1 className="text-6xl font-extrabold leading-[0.9]">Matching</h1>
             </header>
 
-            <div className="relative flex h-48 w-48 items-center justify-center">
-              <div className="absolute inset-0 rounded-full border-4 border-white/40" />
-              <div className="absolute inset-0 rounded-full border-t-4 border-white/90 animate-spin" />
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-white animate-pulse" />
-                <span className="h-3 w-3 rounded-full bg-white animate-pulse [animation-delay:150ms]" />
-                <span className="h-3 w-3 rounded-full bg-white animate-pulse [animation-delay:300ms]" />
+            {isGenerating ? (
+              <div className="relative flex h-48 w-48 items-center justify-center">
+                <div className="absolute inset-0 rounded-full border-4 border-white/40" />
+                <div className="absolute inset-0 rounded-full border-t-4 border-white/90 animate-spin" />
+                <div className="flex items-center gap-2">
+                  <span className="h-3 w-3 rounded-full bg-white animate-pulse" />
+                  <span className="h-3 w-3 rounded-full bg-white animate-pulse [animation-delay:150ms]" />
+                  <span className="h-3 w-3 rounded-full bg-white animate-pulse [animation-delay:300ms]" />
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="relative flex h-48 w-48 items-center justify-center text-white">
+                <div className="absolute inset-0 rounded-full border-4 border-white/40" />
+                <div className="flex h-32 w-32 items-center justify-center rounded-full bg-white/20">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-16 w-16"
+                  >
+                    <path d="M20 6L9 17l-5-5" />
+                  </svg>
+                </div>
+              </div>
+            )}
 
             <p className="text-xl font-medium">{companyName ? `${companyName}` : '고객사'}에 최적의 통역사를 분석하고 추천합니다.</p>
-            <p className="text-lg text-white/80">잠시만 기다려 주세요.</p>
+            <p className="text-lg text-white/80">
+              {isGenerating ? '잠시만 기다려 주세요.' : '보고서가 준비되었습니다.'}
+            </p>
           </div>
         </div>
 
@@ -85,23 +137,42 @@ const GeneratingReportPage: React.FC<GeneratingReportPageProps> = ({
                 <p className="mt-2 text-lg text-gray-600">{companyName ? `${companyName}` : '고객사'}에 최적의 통역사를 추천합니다.</p>
               </div>
               {jobId && reportUrl && (
-                <button
-                  type="button"
-                  onClick={handleDownloadDocx}
-                  disabled={isDownloading}
-                  className="flex items-center gap-2 rounded-full border border-blue-500 px-4 py-2 text-sm font-semibold text-blue-600 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:border-blue-200 disabled:text-blue-300"
-                  aria-label="DOCX 보고서 다운로드"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    className="h-5 w-5"
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadDocx}
+                    disabled={isDownloadingDocx}
+                    className="flex items-center gap-2 rounded-full border border-blue-500 px-4 py-2 text-sm font-semibold text-blue-600 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:border-blue-200 disabled:text-blue-300"
+                    aria-label="DOCX 보고서 다운로드"
                   >
-                    <path d="M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9.5L14.5 2H6zm0 2h8v5h5v11H6V4zm6 8a1 1 0 0 0-1 1v3.586l-.793-.793a1 1 0 0 0-1.414 1.414l2.5 2.5a1 1 0 0 0 1.414 0l2.5-2.5a1 1 0 0 0-1.414-1.414L13 16.586V13a1 1 0 0 0-1-1z" />
-                  </svg>
-                  <span>{isDownloading ? '다운로드 중...' : 'DOCX 다운로드'}</span>
-                </button>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      className="h-5 w-5"
+                    >
+                      <path d="M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9.5L14.5 2H6zm0 2h8v5h5v11H6V4zm6 8a1 1 0 0 0-1 1v3.586l-.793-.793a1 1 0 0 0-1.414 1.414l2.5 2.5a1 1 0 0 0 1.414 0l2.5-2.5a1 1 0 0 0-1.414-1.414L13 16.586V13a1 1 0 0 0-1-1z" />
+                    </svg>
+                    <span>{isDownloadingDocx ? '다운로드 중...' : 'DOCX 다운로드'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    disabled={isDownloadingPdf}
+                    className="flex items-center gap-2 rounded-full border border-emerald-500 px-4 py-2 text-sm font-semibold text-emerald-600 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:border-emerald-200 disabled:text-emerald-300"
+                    aria-label="PDF 보고서 다운로드"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      className="h-5 w-5"
+                    >
+                      <path d="M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9.5L14.5 2H6zm0 2h8v5h5v11H6V4zm2 7h2.5a1.5 1.5 0 0 1 0 3H9v2H7v-5zm6 0h2a2 2 0 1 1 0 4h-1v1h-2v-5zm2 2a0.5 0.5 0 0 0 0-1h-1v1h1zM9 11v1h1.5a0.5 0.5 0 0 0 0-1H9z" />
+                    </svg>
+                    <span>{isDownloadingPdf ? '다운로드 중...' : 'PDF 다운로드'}</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>
