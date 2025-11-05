@@ -70,12 +70,6 @@ router.post('/', async (req, res) => {
     } catch (dbError) {
       console.error('❌ 의뢰인 등록 실패:', dbError);
 
-      if (dbError.code === '23505') {
-        return res.status(409).json({
-          success: false,
-          message: '이미 등록된 이메일입니다. 다른 이메일을 사용하거나 관리자에게 문의해 주세요.'});
-      }
-
       if (['ECONNREFUSED', 'ENOTFOUND'].includes(dbError.code) ||
           dbError.message?.includes('getaddrinfo') ||
           dbError.message?.includes('ECONNREFUSED')) {

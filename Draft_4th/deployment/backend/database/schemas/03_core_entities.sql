@@ -10,7 +10,7 @@ CREATE TABLE clients (
     
     -- 기본 정보 (현재 수집 데이터)
     name VARCHAR(100) NOT NULL,
-    email VARCHAR(255) NOT NULL UNIQUE,
+    email VARCHAR(255) NOT NULL,
     phone VARCHAR(20) NOT NULL,
     
     -- 회사 정보
