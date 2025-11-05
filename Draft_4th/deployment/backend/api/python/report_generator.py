@@ -8,9 +8,19 @@ import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from html import escape
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import boto3
+
+# Determine the base path for prompts relative to the current file
+PROMPT_DIR = Path(__file__).parent.parent / "prompts"
+
+def _load_prompt_template(filename: str) -> str:
+    """Loads a prompt template from the prompts directory."""
+    filepath = PROMPT_DIR / filename
+    with open(filepath, "r", encoding="utf-8") as f:
+        return f.read()
 
 BEDROCK_REGION = os.getenv("BEDROCK_REGION", "us-east-1")
 BEDROCK_MODEL_ID = os.getenv(
@@ -49,101 +59,11 @@ METRIC_LABELS = {
     "targetFit": "타깃업계평가",
 }
 
-OVERVIEW_PROMPT_TEMPLATE = (
-    "다음 통역사 정보를 바탕으로 CommuniLab 통역사 추천 보고서의 개요 문장 3줄을 작성해주세요.\n"
-    "아래 형식을 반드시 지켜주세요:\n"
-    "1. 본 보고서는 CommuniLab이 선별한 최고의 통역사를 제안하기 위한 목적의 문서입니다.\n"
-    "2. 추천 순위 {rank_label} {interpreter_name} 통역사를 중심 후보로 소개합니다.\n"
-    "3. 해당 전문가의 주요 강점을 '상·중·하' 기준으로 평가하고 레이더 차트로 시각화했습니다.\n"
-    "이 세 문장만 작성해주세요.\n"
-    "**통역사 정보:**\n"
-    "- 이름: {interpreter_name}\n"
-    "- 고객 평가: {client_rating}\n"
-    "- 현장 평가: {field_rating}\n"
-    "- 전문 분야: {specialties}\n"
-    "- 주요 키워드: {keywords}\n"
-)
+OVERVIEW_PROMPT_TEMPLATE = _load_prompt_template("overview_prompt_template.md")
 
-COMPREHENSIVE_OVERVIEW_PROMPT_TEMPLATE = (
-    "다음 2명의 추천 통역사 정보를 바탕으로 종합 개요를 3문장 이내로 작성해주세요.\n"
-    "프로젝트 요구사항과 두 후보의 핵심 강점을 간결하게 요약하세요.\n\n"
-    "**프로젝트 정보:**\n"
-    "- 프로젝트: {project_title}\n"
-    "- 산업 분야: {industries}\n"
-    "- 통역 언어: {languages}\n"
-    "- 추가 요구사항: {additional_requests}\n\n"
-    "**1순위 후보: {primary_name}**\n"
-    "- 전문 분야: {primary_specialties}\n"
-    "- 고객 평가: {primary_rating}\n"
-    "- 핵심 강점: {primary_keywords}\n\n"
-    "**2순위 후보: {secondary_name}**\n"
-    "- 전문 분야: {secondary_specialties}\n"
-    "- 고객 평가: {secondary_rating}\n"
-    "- 핵심 강점: {secondary_keywords}\n\n"
-    "다음 형식으로 작성하세요:\n"
-    "1. 본 보고서는 [프로젝트명]을 위한 최적의 통역사 2명을 추천합니다.\n"
-    "2. 1순위 [이름]과 2순위 [이름]은 [공통 강점] 분야에서 검증된 전문성을 보유하고 있습니다.\n"
-    "3. 각 후보의 역량을 5가지 평가 항목으로 분석하고 레이더 차트로 비교했습니다.\n"
-)
+COMPREHENSIVE_OVERVIEW_PROMPT_TEMPLATE = _load_prompt_template("comprehensive_overview_prompt_template.md")
 
-EVALUATION_PROMPT_TEMPLATE = (
-    "당신은 통역사 평가 전문가입니다. 다음 정보를 바탕으로 {interpreter_name} 통역사에 대한 "
-    "완전한 평가 보고서를 작성해주세요.\n"
-    "이 통역사는 {rank_phrase} 추천 인력으로 평가됩니다.\n\n"
-    "**1차 평가 점수 (정량적 분석 기반):**\n"
-    "- 전문성: {base_expertise}점\n"
-    "- 정확성: {base_accuracy}점\n"
-    "- 경력: {base_experience}점\n"
-    "- 신뢰성: {base_reliability}점\n"
-    "- 타깃업계평가: {base_targetFit}점\n\n"
-    "**정성적 피드백:**\n"
-    "- 고객 피드백: {client_feedback}\n"
-    "- 현장 평가 의견: {field_feedback}\n\n"
-    "**점수 조정 규칙:**\n"
-    "1. 위 1차 점수를 기준으로, 정성적 피드백을 분석하여 각 항목당 최대 ±10점 범위 내에서 조정하세요.\n"
-    "2. 피드백이 매우 긍정적이면 +5~10점, 긍정적이면 +2~5점 가능합니다.\n"
-    "3. 피드백이 부정적이면 -2~5점, 매우 부정적이면 -5~10점 가능합니다.\n"
-    "4. 피드백이 중립적이거나 정보가 부족하면 1차 점수를 그대로 유지하세요.\n"
-    "5. {rank_phrase}이므로 최종 점수가 다른 후보보다 {rank_constraint}.\n\n"
-    "**통역사 정보:**\n"
-    "- 이름: {interpreter_name}\n"
-    "- 고객 평가: {client_rating}\n"
-    "- 현장 평가: {field_rating}\n"
-    "- 전문 분야: {specialties}\n"
-    "- 주요 키워드: {keywords}\n"
-    "- 평가 순위: {rank_phrase}\n\n"
-    "**프로젝트 요구사항:**\n"
-    "- 프로젝트: {project_title}\n"
-    "- 산업 분야: {project_industries}\n"
-    "- 통역 언어: {project_languages}\n"
-    "- 추가 요청사항: {project_requests}\n\n"
-    "**중요한 형식 지시사항:**\n"
-    "1. 절대로 마크다운 형식(#, ##, ###)을 사용하지 마세요.\n"
-    "2. 섹션 제목은 반드시 '1. 전문성 분석:' 형태로만 표기하고 그 뒤에 바로 내용이 이어지도록 하세요. 또한, 1.전문성 분석:으로 시작하고 별도의 제목은 만들지 마세요. \n" 
-    "3. 각 섹션 사이에는 빈 줄을 하나만 넣으세요.\n"
-    "4. 반드시 간접화법으로 작성하세요. 직접 인용이나 따옴표를 최소화하고, 정보를 요약하여 간결하게 전달하세요.\n"
-    "5. 문장은 3줄 이내로 간결하게 작성하고, 불필요한 수식어를 제거하세요.\n"
-    "6. **절대로 점수를 평가 문장에 포함하지 마세요. '85점', '높은 점수' 같은 표현 금지. 점수는 SCORES_START 섹션에만 제공합니다.**\n"
-    "7. '평가 수준: 상/중/하' 같은 표현을 사용하지 마세요. 순수하게 평가 내용만 서술하세요.\n\n"
-    "**작성 요청사항:**\n"
-    "1. 전문성 분석: 200~250자 내외로 작성하세요. **점수 언급 없이** 피드백과 경험을 근거로 서술하세요.\n"
-    "2. 정확성 분석: 200~250자 내외로 작성하세요. **점수 언급 없이** 서술하세요.\n"
-    "3. 경력 분석: 200~250자 내외로 작성하세요. **점수 언급 없이** 서술하세요.\n"
-    "4. 신뢰성 분석: 200~250자 내외로 작성하세요. **점수 언급 없이** 서술하세요.\n"
-    "5. 타깃업계평가: 200~250자 내외로 작성하세요. **점수 언급 없이** 서술하세요.\n"
-    "6. 추천 의견: 150~200자 내외로 추천 사유를 명시하세요.\n"
-    "7. 종합 평가: 300~400자 내외로 작성하여 강점과 개선점을 균형 있게 정리하세요. **점수 언급 없이** 서술하세요.\n\n"
-    "**점수 평가 (별도 형식):**\n"
-    "마지막에 반드시 아래 형식으로 조정된 최종 점수만 제공하세요:\n"
-    "SCORES_START\n"
-    "expertise: _\n"
-    "accuracy: _\n"
-    "experience: _\n"
-    "reliability: _\n"
-    "targetFit: _\n"
-    "overall: _\n"
-    "SCORES_END\n"
-)
+EVALUATION_PROMPT_TEMPLATE = _load_prompt_template("evaluation_prompt_template.md")
 
 
 def _get_bedrock_client() -> Optional[Any]:

@@ -42,6 +42,7 @@ COPY src/ ./src/
 COPY public/ ./public/
 COPY data/ ./data/
 COPY python/ ./python/
+COPY prompts/ ./prompts/
 COPY templates/ ./templates/
 
 # 환경 변수 설정

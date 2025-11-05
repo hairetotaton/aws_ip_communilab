@@ -32,4 +32,14 @@ export default defineConfig({
   },
   // Ensure static assets are properly served
   publicDir: 'public',
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/setupTests.ts'],
+    globals: true,
+    coverage: {
+      provider: 'v8',
+      reportsDirectory: './coverage',
+      reporter: ['text', 'json', 'html']
+    }
+  }
 });
