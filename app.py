@@ -9,9 +9,12 @@ import subprocess
 import threading
 import time
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List
 
+import boto3
+from botocore.exceptions import BotoCoreError, ClientError
 from flask import (
     Flask,
     flash,
@@ -56,9 +59,45 @@ RENAME_CMD = [
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "communi-lab-secret")
+UPLOAD_S3_BUCKET = os.environ.get("UPLOAD_S3_BUCKET")
+UPLOAD_S3_PREFIX = os.environ.get("UPLOAD_S3_PREFIX", "")
+AWS_REGION = os.environ.get("AWS_DEFAULT_REGION")
 
 RUN_LOCK = threading.Lock()
 PIPELINE_THREAD: threading.Thread | None = None
+
+
+@lru_cache(maxsize=1)
+def get_s3_client():
+    if not UPLOAD_S3_BUCKET:
+        return None
+    try:
+        if AWS_REGION:
+            return boto3.client("s3", region_name=AWS_REGION)
+        return boto3.client("s3")
+    except Exception as exc:  # noqa: BLE001
+        print(f"Failed to init S3 client: {exc}")
+        return None
+
+
+def upload_file_to_s3(local_path: Path, filename: str) -> bool:
+    """Upload a local resume file to the configured S3 bucket."""
+    if not UPLOAD_S3_BUCKET:
+        return False
+    client = get_s3_client()
+    if client is None:
+        return False
+    prefix = (UPLOAD_S3_PREFIX or "").strip()
+    if prefix and not prefix.endswith("/"):
+        prefix = f"{prefix}/"
+    key = f"{prefix}{filename}" if prefix else filename
+    try:
+        client.upload_file(str(local_path), UPLOAD_S3_BUCKET, key)
+        record_event(f"S3에 이력서 업로드 완료: {key}", "ok")
+        return True
+    except (BotoCoreError, ClientError) as exc:
+        record_event(f"S3 업로드 실패 ({key}): {exc}", "fail")
+        return False
 
 
 def ensure_dirs() -> None:
@@ -260,6 +299,8 @@ def get_outputs() -> List[Dict[str, str]]:
         "translator_19_resume_eval_merged.csv",
         "interpreter_chunks.csv",
         "interpreters.csv",
+        "interpreters.json",
+        "industry_project_medians.json",
         "faiss_ollama_index/manifest.json",
     ]
     results = []
@@ -327,6 +368,7 @@ def upload_resume():
     filename = f"{talent_id}_{int(time.time())}_{resume_file.filename}"
     dest = RESUME_DIR / filename
     resume_file.save(dest)
+    upload_file_to_s3(dest, filename)
     record_event(f"Uploaded resume for {talent_id}", "ok")
     try:
         rename_resumes()

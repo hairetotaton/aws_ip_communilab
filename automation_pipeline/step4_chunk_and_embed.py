@@ -8,9 +8,11 @@ import hashlib
 import json
 import sys
 import time
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 from typing import Dict, Iterable, List, Sequence
 
 import pandas as pd
@@ -61,8 +63,11 @@ SPECIALTY_KEYWORDS = {
     ],
 }
 
+INDUSTRY_TOKEN_KEYS = {industry: key for key, industry in PJT_COLUMN_MAPPING.items()}
+
 CLIENT_KEY = "client:"
 PERIOD_KEY = "pjt_period:"
+TOKEN_PATTERN = re.compile(r"[가-힣A-Za-z0-9+/]+")
 
 
 def _require_columns(df: pd.DataFrame, columns: Iterable[str]) -> None:
@@ -237,6 +242,7 @@ class ChunkingResult:
     interpreters_path: Path
     chunks: pd.DataFrame
     interpreters: pd.DataFrame
+    industry_summary: dict[str, list[dict]]
 
 
 def run_chunking_stage(source_csv: Path, chunk_csv: Path, interpreters_csv: Path, chunk_size: int) -> ChunkingResult:
@@ -254,7 +260,155 @@ def run_chunking_stage(source_csv: Path, chunk_csv: Path, interpreters_csv: Path
     interpreters_csv.parent.mkdir(parents=True, exist_ok=True)
     project_chunks.to_csv(chunk_csv, index=False)
     interpreters.to_csv(interpreters_csv, index=False)
-    return ChunkingResult(chunk_csv, interpreters_csv, project_chunks, interpreters)
+    return ChunkingResult(chunk_csv, interpreters_csv, project_chunks, interpreters, summary_map)
+
+
+def build_industry_project_medians(summary_map: dict[str, list[dict]], output_path: Path) -> dict[str, float]:
+    """Compute per-industry project count medians for downstream scoring."""
+    counts: dict[str, list[int]] = defaultdict(list)
+    for entries in summary_map.values():
+        for entry in entries:
+            industry = entry.get("industry")
+            project_count = entry.get("project_count")
+            if not isinstance(industry, str):
+                continue
+            try:
+                count_val = int(project_count)
+            except (TypeError, ValueError):
+                continue
+            counts[industry].append(count_val)
+
+    medians: dict[str, float] = {}
+    for industry, values in counts.items():
+        if not values:
+            continue
+        sorted_vals = sorted(values)
+        mid = len(sorted_vals) // 2
+        if len(sorted_vals) % 2 == 0:
+            median = (sorted_vals[mid - 1] + sorted_vals[mid]) / 2
+        else:
+            median = float(sorted_vals[mid])
+        medians[industry] = median if median > 0 else 5.0
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(medians, ensure_ascii=False, indent=2), encoding="utf-8")
+    return medians
+
+
+def _split_specializations(value: object) -> list[str]:
+    if pd.isna(value):
+        return []
+    if not isinstance(value, str):
+        value = str(value)
+    return [part.strip() for part in value.split(",") if part.strip()]
+
+
+def _parse_industry_summary(value: object) -> list[dict]:
+    if isinstance(value, list):
+        return value
+    if pd.isna(value):
+        return []
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return []
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            return []
+        if isinstance(parsed, list):
+            return parsed
+    return []
+
+
+def _to_float(value: object) -> float | None:
+    if pd.isna(value):
+        return None
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not (numeric == numeric):  # NaN check
+        return None
+    return numeric
+
+
+def build_interpreters_json(interpreters: pd.DataFrame, chunks: pd.DataFrame, output_path: Path) -> list[dict]:
+    """Serialize interpreter metadata and chunks to interpreters.json."""
+    chunk_map: dict[str, list[str]] = defaultdict(list)
+    if not chunks.empty:
+        for _, row in chunks.iterrows():
+            talent_id = str(row.get("talent_id", "")).strip()
+            text = str(row.get("text_chunk", "")).strip()
+            if not talent_id or not text:
+                continue
+            chunk_map[talent_id].append(text)
+
+    records: list[dict] = []
+    if interpreters.empty:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text("[]", encoding="utf-8")
+        return records
+
+    for _, row in interpreters.iterrows():
+        talent_id = str(row.get("talent_id", "")).strip()
+        name = str(row.get("name", "")).strip()
+        if not talent_id or not name:
+            continue
+
+        specialization_tags = _split_specializations(row.get("primary_specializations", ""))
+        chunk_texts = chunk_map.get(talent_id, [])
+        profile_text = "\n\n".join(chunk_texts)
+        tokens = Counter(TOKEN_PATTERN.findall(profile_text.lower()))
+        industry_token_map: dict[str, float] = {}
+        industry_columns: set[str] = set()
+        for industry_label, column_key in INDUSTRY_TOKEN_KEYS.items():
+            keyword = industry_label.split("/")[0].lower()
+            score = float(tokens.get(keyword, 0))
+            industry_token_map[column_key] = score
+            if score > 0:
+                industry_columns.add(industry_label)
+        industry_columns.update(specialization_tags)
+
+        industry_summary = _parse_industry_summary(row.get("industry_client_summary", []))
+        flags = {
+            "hasMedicalExpertise": _normalize_bool(row.get("has_medical_expertise")),
+            "hasLegalExperience": _normalize_bool(row.get("has_legal_experience")),
+            "hasSemiconductorExperience": _normalize_bool(row.get("has_semiconductor_experience")),
+            "hasDefenseExperience": _normalize_bool(row.get("has_defense_experience")),
+            "hasTopTierDiplomacy": _normalize_bool(row.get("has_top_tier_diplomacy")),
+            "hasItInhouseExperience": _normalize_bool(row.get("has_it_inhouse_experience")),
+        }
+
+        record = {
+            "talentId": talent_id,
+            "name": name,
+            "profileText": profile_text,
+            "specializationTags": specialization_tags,
+            "industryTokenMap": industry_token_map,
+            "industryColumns": sorted(industry_columns),
+            "education": "",
+            "workExperience": row.get("work_experience", ""),
+            "certifications": row.get("certifications", ""),
+            "otherDetails": row.get("other_details", ""),
+            "projectContext": profile_text,
+            "clientFeedbackText": row.get("client_feedback_text", ""),
+            "clientFeedbackRating": row.get("average_client_rating", ""),
+            "comlabFeedbackText": row.get("comlab_feedback_text", ""),
+            "comlabFeedbackRating": row.get("average_comlab_rating", ""),
+            "workExperienceYears": _to_float(row.get("work_experience_years")),
+            "industryClientSummary": industry_summary,
+            "workExperienceSummary": row.get("work_experience", ""),
+            "certificationSummary": row.get("certifications", ""),
+            "otherDetailsSummary": row.get("other_details", ""),
+            "flags": flags,
+        }
+        records.append(record)
+
+    records.sort(key=lambda item: item["talentId"])
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+    return records
 
 
 class OllamaEmbeddings(Embeddings):
@@ -338,6 +492,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--source-csv", default="translator_19_resume_eval_merged.csv")
     parser.add_argument("--chunk-output", default="interpreter_chunks.csv")
     parser.add_argument("--interpreters-output", default="interpreters.csv")
+    parser.add_argument("--industry-median-json", default="industry_project_medians.json")
+    parser.add_argument("--interpreters-json", default="interpreters.json")
     parser.add_argument("--chunk-size", type=int, default=30)
     parser.add_argument("--skip-embeddings", action="store_true")
     parser.add_argument("--faiss-dir", default="faiss_ollama_index")
@@ -353,12 +509,18 @@ def main(argv: Sequence[str] | None = None) -> None:
     source_csv = Path(args.source_csv)
     chunk_csv = Path(args.chunk_output)
     interpreters_csv = Path(args.interpreters_output)
+    median_json = Path(args.industry_median_json)
+    interpreters_json = Path(args.interpreters_json)
     faiss_dir = Path(args.faiss_dir)
 
     print(f"Loading source CSV: {source_csv}")
     chunk_result = run_chunking_stage(source_csv, chunk_csv, interpreters_csv, chunk_size=args.chunk_size)
     print(f"Wrote {len(chunk_result.chunks)} chunks to {chunk_result.chunk_path}")
     print(f"Wrote {len(chunk_result.interpreters)} interpreters to {chunk_result.interpreters_path}")
+    build_industry_project_medians(chunk_result.industry_summary, median_json)
+    print(f"Wrote industry project medians -> {median_json}")
+    build_interpreters_json(chunk_result.interpreters, chunk_result.chunks, interpreters_json)
+    print(f"Wrote interpreter profiles JSON -> {interpreters_json}")
 
     if args.skip_embeddings:
         print("Skipping embedding stage per flag.")

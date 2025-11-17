@@ -7,7 +7,12 @@ import argparse
 import os
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Iterable, Tuple
+
+import boto3
+from botocore.exceptions import BotoCoreError, ClientError
 
 from change_detector import (
     append_pending_ids,
@@ -25,6 +30,71 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 CHUNK_SNAPSHOT_PATH = CACHE_DIR / "chunk_hashes.json"
 PENDING_FILE = CACHE_DIR / "pending_updates.json"
 FAISS_INDEX_FILENAME = "index.faiss"
+
+
+def resolve_path(path_str: str) -> Path:
+    path = Path(path_str)
+    if path.is_absolute():
+        return path
+    return ROOT_DIR / path
+
+
+def _relative_key(path: Path) -> str:
+    try:
+        rel = path.relative_to(ROOT_DIR)
+    except ValueError:
+        rel = path.name
+    return rel.as_posix()
+
+
+def upload_artifacts_to_s3(
+    bucket: str,
+    env_prefix: str,
+    categories: Iterable[Tuple[str, Iterable[Path]]],
+    directory_categories: Iterable[Tuple[str, Iterable[Path]]],
+) -> None:
+    client = boto3.client("s3")
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    env_prefix = (env_prefix or "").strip().strip("/")
+    def _base(cat: str) -> str:
+        if env_prefix:
+            return f"{env_prefix}/{cat}/{timestamp}"
+        return f"{cat}/{timestamp}"
+    uploaded = 0
+
+    def _upload_file(file_path: Path, key_suffix: str, cat_prefix: str) -> None:
+        nonlocal uploaded
+        key = f"{cat_prefix}/{key_suffix}"
+        try:
+            print(f"Uploading {file_path} -> s3://{bucket}/{key}")
+            client.upload_file(str(file_path), bucket, key)
+            uploaded += 1
+        except (BotoCoreError, ClientError) as exc:
+            print(f"Failed to upload {file_path}: {exc}")
+
+    for category, file_list in categories:
+        base_prefix = _base(category)
+        for file_path in file_list:
+            if not file_path.exists():
+                print(f"Skipping missing artifact: {file_path}")
+                continue
+            _upload_file(file_path, file_path.name, base_prefix)
+
+    for category, dirs in directory_categories:
+        base_prefix = _base(category)
+        for directory in dirs:
+            if not directory.exists():
+                print(f"Skipping missing directory artifact: {directory}")
+                continue
+            for file_path in directory.rglob("*"):
+                if file_path.is_file():
+                    rel_key = file_path.relative_to(directory.parent).as_posix()
+                    _upload_file(file_path, rel_key, base_prefix)
+
+    if uploaded:
+        print(f"Uploaded {uploaded} artifact files to s3://{bucket}/{env_prefix or ''}")
+    else:
+        print("No artifacts were uploaded to S3.")
 
 
 def detect_changed_talents(chunk_csv: Path) -> set[str]:
@@ -74,12 +144,16 @@ def main() -> None:
     parser.add_argument("--interpreter-source-csv", default=None, help="Optional override for chunking input")
     parser.add_argument("--chunk-output-csv", default="interpreter_chunks.csv")
     parser.add_argument("--interpreters-output-csv", default="interpreters.csv")
+    parser.add_argument("--industry-median-json", default="industry_project_medians.json")
+    parser.add_argument("--interpreters-json", default="interpreters.json")
     parser.add_argument("--chunk-size", type=int, default=30)
     parser.add_argument("--faiss-dir", default="faiss_ollama_index")
     parser.add_argument("--ollama-host", default=os.environ.get("OLLAMA_HOST", "http://54.80.195.41:11434"))
     parser.add_argument("--ollama-model", default=os.environ.get("OLLAMA_MODEL", "bge-m3"))
     parser.add_argument("--ollama-timeout", type=float, default=60.0)
     parser.add_argument("--ollama-max-retries", type=int, default=3)
+    parser.add_argument("--artifact-s3-bucket", default=os.environ.get("ARTIFACT_S3_BUCKET"))
+    parser.add_argument("--artifact-s3-prefix", default=os.environ.get("ARTIFACT_S3_PREFIX", ""))
     args = parser.parse_args()
 
     python = sys.executable
@@ -154,6 +228,10 @@ def main() -> None:
             args.chunk_output_csv,
             "--interpreters-output",
             args.interpreters_output_csv,
+            "--industry-median-json",
+            args.industry_median_json,
+            "--interpreters-json",
+            args.interpreters_json,
             "--chunk-size",
             str(args.chunk_size),
             "--faiss-dir",
@@ -206,6 +284,36 @@ def main() -> None:
                 run_step("Incremental FAISS update", incremental_cmd)
             else:
                 print("No talent changes detected; FAISS index is already up to date.")
+
+    if args.artifact_s3_bucket and not args.skip_embedding_stage:
+        try:
+            structured_files = [
+                resolve_path(args.final_output_csv),
+                resolve_path(args.resume_csv),
+                resolve_path(args.profile_merged_csv),
+            ]
+            filtering_files = [
+                resolve_path(args.chunk_output_csv),
+                resolve_path(args.interpreters_output_csv),
+                resolve_path(args.interpreters_json),
+                resolve_path(args.industry_median_json),
+            ]
+            directory_categories = [
+                ("vector_index", [resolve_path(args.faiss_dir)]),
+            ]
+            category_files = [
+                ("structured", [p for p in structured_files if p.exists()]),
+                ("filtering", [p for p in filtering_files if p.exists()]),
+                ("meta", [resolve_path("env.list")] if (ROOT_DIR / "env.list").exists() else []),
+            ]
+            upload_artifacts_to_s3(
+                bucket=args.artifact_s3_bucket,
+                env_prefix=f"{args.artifact_s3_prefix or ''}/prod".strip("/"),
+                categories=category_files,
+                directory_categories=directory_categories,
+            )
+        except Exception as exc:  # noqa: BLE001
+            print(f"Artifact S3 upload failed: {exc}")
 
     print("\nPipeline completed successfully.")
 
