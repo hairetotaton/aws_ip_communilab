@@ -22,6 +22,7 @@ from change_detector import (
     save_signatures,
     write_pending_ids,
 )
+from ssm_sync import trigger_ssm_sync
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT_DIR = SCRIPT_DIR.parent
@@ -52,7 +53,7 @@ def upload_artifacts_to_s3(
     env_prefix: str,
     categories: Iterable[Tuple[str, Iterable[Path]]],
     directory_categories: Iterable[Tuple[str, Iterable[Path]]],
-) -> None:
+) -> tuple[str, int]:
     client = boto3.client("s3")
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     env_prefix = (env_prefix or "").strip().strip("/")
@@ -95,6 +96,7 @@ def upload_artifacts_to_s3(
         print(f"Uploaded {uploaded} artifact files to s3://{bucket}/{env_prefix or ''}")
     else:
         print("No artifacts were uploaded to S3.")
+    return timestamp, uploaded
 
 
 def detect_changed_talents(chunk_csv: Path) -> set[str]:
@@ -154,6 +156,17 @@ def main() -> None:
     parser.add_argument("--ollama-max-retries", type=int, default=3)
     parser.add_argument("--artifact-s3-bucket", default=os.environ.get("ARTIFACT_S3_BUCKET"))
     parser.add_argument("--artifact-s3-prefix", default=os.environ.get("ARTIFACT_S3_PREFIX", ""))
+    parser.add_argument("--ssm-instance-id", default=os.environ.get("SSM_SYNC_INSTANCE_ID"))
+    parser.add_argument("--ssm-command-template", default=os.environ.get("SSM_SYNC_COMMAND"))
+    parser.add_argument("--ssm-region", default=os.environ.get("SSM_SYNC_REGION"))
+    parser.add_argument("--ssm-document-name", default=os.environ.get("SSM_SYNC_DOCUMENT", "AWS-RunShellScript"))
+    parser.add_argument("--ssm-comment", default=os.environ.get("SSM_SYNC_COMMENT", "CommuniLab artifact sync"))
+    parser.add_argument("--ssm-working-directory", default=os.environ.get("SSM_SYNC_WORKDIR"))
+    parser.add_argument("--ssm-execution-timeout", type=int, default=None)
+    parser.add_argument("--ssm-wait", action="store_true")
+    parser.add_argument("--ssm-wait-timeout", type=float, default=float(os.environ.get("SSM_SYNC_WAIT_TIMEOUT", "600")))
+    parser.add_argument("--ssm-poll-interval", type=float, default=float(os.environ.get("SSM_SYNC_POLL_INTERVAL", "5")))
+    parser.add_argument("--ssm-timestamp", default=os.environ.get("SSM_SYNC_TIMESTAMP"))
     args = parser.parse_args()
 
     python = sys.executable
@@ -285,6 +298,7 @@ def main() -> None:
             else:
                 print("No talent changes detected; FAISS index is already up to date.")
 
+    upload_timestamp: str | None = None
     if args.artifact_s3_bucket and not args.skip_embedding_stage:
         try:
             structured_files = [
@@ -306,7 +320,7 @@ def main() -> None:
                 ("filtering", [p for p in filtering_files if p.exists()]),
                 ("meta", [resolve_path("env.list")] if (ROOT_DIR / "env.list").exists() else []),
             ]
-            upload_artifacts_to_s3(
+            upload_timestamp, _ = upload_artifacts_to_s3(
                 bucket=args.artifact_s3_bucket,
                 env_prefix=f"{args.artifact_s3_prefix or ''}/prod".strip("/"),
                 categories=category_files,
@@ -314,6 +328,32 @@ def main() -> None:
             )
         except Exception as exc:  # noqa: BLE001
             print(f"Artifact S3 upload failed: {exc}")
+
+    command_template = args.ssm_command_template
+    if args.ssm_instance_id and command_template:
+        merge_timestamp = args.ssm_timestamp or upload_timestamp or ""
+        try:
+            rendered_command = command_template.format(timestamp=merge_timestamp)
+        except KeyError as exc:
+            raise SystemExit(f"Missing placeholder in SSM command template: {exc}") from exc
+
+        print(f"Triggering SSM sync for instance {args.ssm_instance_id} ...")
+        try:
+            result = trigger_ssm_sync(
+                instance_id=args.ssm_instance_id,
+                command=rendered_command,
+                document_name=args.ssm_document_name,
+                comment=args.ssm_comment,
+                region=args.ssm_region,
+                working_directory=args.ssm_working_directory,
+                execution_timeout=args.ssm_execution_timeout,
+                wait=args.ssm_wait,
+                wait_timeout=args.ssm_wait_timeout,
+                poll_interval=args.ssm_poll_interval,
+            )
+            print(f"SSM command {result.command_id} dispatched with status {result.status}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"Failed to invoke SSM sync: {exc}")
 
     print("\nPipeline completed successfully.")
 
