@@ -92,40 +92,18 @@ const GeneratingReportPage: React.FC<GeneratingReportPageProps> = ({
               <h1 className="text-6xl font-extrabold leading-[0.9]">Matching</h1>
             </header>
 
-            {isGenerating ? (
-              <div className="relative flex h-48 w-48 items-center justify-center">
-                <div className="absolute inset-0 rounded-full border-4 border-white/40" />
-                <div className="absolute inset-0 rounded-full border-t-4 border-white/90 animate-spin" />
-                <div className="flex items-center gap-2">
-                  <span className="h-3 w-3 rounded-full bg-white animate-pulse" />
-                  <span className="h-3 w-3 rounded-full bg-white animate-pulse [animation-delay:150ms]" />
-                  <span className="h-3 w-3 rounded-full bg-white animate-pulse [animation-delay:300ms]" />
-                </div>
+            <div className="relative flex h-48 w-48 items-center justify-center">
+              <div className="absolute inset-0 rounded-full border-4 border-white/40" />
+              <div className="absolute inset-0 rounded-full border-t-4 border-white/90 animate-spin" />
+              <div className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded-full bg-white animate-pulse" />
+                <span className="h-3 w-3 rounded-full bg-white animate-pulse [animation-delay:150ms]" />
+                <span className="h-3 w-3 rounded-full bg-white animate-pulse [animation-delay:300ms]" />
               </div>
-            ) : (
-              <div className="relative flex h-48 w-48 items-center justify-center text-white">
-                <div className="absolute inset-0 rounded-full border-4 border-white/40" />
-                <div className="flex h-32 w-32 items-center justify-center rounded-full bg-white/20">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-16 w-16"
-                  >
-                    <path d="M20 6L9 17l-5-5" />
-                  </svg>
-                </div>
-              </div>
-            )}
+            </div>
 
             <p className="text-xl font-medium">{companyName ? `${companyName}` : '고객사'}에 최적의 통역사를 분석하고 추천합니다.</p>
-            <p className="text-lg text-white/80">
-              {isGenerating ? '잠시만 기다려 주세요.' : '보고서가 준비되었습니다.'}
-            </p>
+            <p className="text-lg text-white/80">잠시만 기다려 주세요.</p>
           </div>
         </div>
 

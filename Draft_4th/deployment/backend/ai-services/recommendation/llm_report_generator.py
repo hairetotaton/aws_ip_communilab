@@ -17,6 +17,18 @@ warnings.filterwarnings('ignore')
 # OllamaEmbeddings는 LLM 호출과 별개로 임베딩 벡터를 생성하는 모델이라고 가정
 # LLM 호출을 위한 클라이언트는 별도로 정의
 
+BEDROCK_REGION = os.getenv("BEDROCK_REGION", "us-east-1")
+BEDROCK_MODEL_ID = os.getenv(
+    "BEDROCK_REPORT_MODEL_ID",
+    os.getenv("BEDROCK_MODEL_ID", "us.anthropic.claude-3-5-sonnet-20241022-v2:0"),
+)
+BEDROCK_INFERENCE_PROFILE_ARN = os.getenv(
+    "BEDROCK_INFERENCE_PROFILE_ARN",
+    BEDROCK_MODEL_ID if BEDROCK_MODEL_ID.startswith("arn:") else "",
+)
+BEDROCK_GUARDRAIL_ID = os.getenv("BEDROCK_GUARDRAIL_ID")
+BEDROCK_GUARDRAIL_VERSION = os.getenv("BEDROCK_GUARDRAIL_VERSION")
+
 # --- 설정값 (파일 상단에 추가) ---
 # OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434") # 환경 변수에서 가져오거나 기본값
 # OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "bge-m3") # 환경 변수에서 가져오거나 기본값
@@ -27,7 +39,9 @@ import faiss
 
 # Load the FAISS index and model
 # These should ideally be loaded once when the service starts
-FAISS_INDEX_PATH = "faiss_ollama_index/index.faiss"FAISS_PKL_PATH = "faiss_ollama_index/index.pkl"# EMBEDDING_MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"# Example model
+FAISS_INDEX_PATH = "faiss_ollama_index/index.faiss"
+FAISS_PKL_PATH = "faiss_ollama_index/index.pkl"
+# EMBEDDING_MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"  # Example model
 
 # Global variables to store the loaded index and model
 faiss_index = None
@@ -99,40 +113,42 @@ load_faiss_index_and_model()
 # --- 헬퍼 함수들 (새로 추가 또는 수정) ---
 
 def _parse_experience_years(work_period_str: str) -> Optional[int]:
-    """경력 문자열에서 연도를 파싱하는 헬퍼 함수 (예: "2016 ~ 현재"-> 9년)"""if not work_period_str:
+    """경력 문자열에서 연도를 파싱하는 헬퍼 함수 (예: "2016 ~ 현재" -> 9년)"""
+    if not work_period_str:
         return None
-    
+
     match_range = re.search(r'(\d{4})\s*~\s*(\d{4}|현재)', work_period_str)
     if match_range:
         start_year = int(match_range.group(1))
         end_year_str = match_range.group(2)
-        end_year = datetime.now().year if end_year_str == '현재'else int(end_year_str)
+        end_year = datetime.now().year if end_year_str == '현재' else int(end_year_str)
         return end_year - start_year
-    
+
     match_single = re.search(r'(\d{4})', work_period_str)
     if match_single:
-        return datetime.now().year - int(match_single.group(1)) # 단일 연도면 해당 연도부터 현재까지
-    
+        return datetime.now().year - int(match_single.group(1))  # 단일 연도면 해당 연도부터 현재까지
+
     return None
 
 def _meets_experience_criteria(interpreter_profile: Dict[str, Any], required_experience_str: str) -> bool:
-    """경력 필터링 기준을 만족하는지 확인하는 헬퍼 함수"""if not required_experience_str:
-        return True # 기준 없으면 통과
+    """경력 필터링 기준을 만족하는지 확인하는 헬퍼 함수"""
+    if not required_experience_str:
+        return True  # 기준 없으면 통과
 
     # required_experience_str 파싱 (예: "10년 이상", "3~5년")
     min_years = 0
     max_years = float('inf')
 
-    if '~'in required_experience_str:
+    if '~' in required_experience_str:
         parts = required_experience_str.replace('년', '').replace('', '').split('~')
         min_years = int(parts[0])
         if parts[1] != '이상':
             max_years = int(parts[1])
-    elif '이상'in required_experience_str:
+    elif '이상' in required_experience_str:
         min_years = int(required_experience_str.replace('년 이상', '').strip())
-    elif '이하'in required_experience_str:
+    elif '이하' in required_experience_str:
         max_years = int(required_experience_str.replace('년 이하', '').strip())
-    else: # 특정 연도 (예: "5년")
+    else:  # 특정 연도 (예: "5년")
         min_years = int(required_experience_str.replace('년', '').strip())
         max_years = min_years
 
@@ -141,19 +157,20 @@ def _meets_experience_criteria(interpreter_profile: Dict[str, Any], required_exp
     for chunk in work_history_chunks:
         parsed_years = _parse_experience_years(chunk.get('text_chunk', ''))
         if parsed_years is not None:
-            total_experience_years += parsed_years # 단순 합산 (중복 기간 고려 안함)
+            total_experience_years += parsed_years  # 단순 합산 (중복 기간 고려 안함)
 
     return min_years <= total_experience_years <= max_years
 
 def _get_relevant_text_chunks(interpreter_profile: Dict[str, Any], project_data: Dict[str, Any]) -> str:
     """LLM 프롬프트에 포함할 통역사의 관련성 높은 text_chunk들을 선별하여 통합합니다.
     길이 제한은 하지 않고, 연관성 높은 청크만 포함합니다.
-    """relevant_chunks_text = []
-    
+    """
+    relevant_chunks_text = []
+
     # 프로젝트의 산업 분야와 우선순위 속성을 기반으로 청크 선별
     project_industry_sectors = project_data.get('industry_sectors', [])
     priorities = project_data.get('priorities', [])
-    project_description_keywords = project_data.get('project_description', '').lower() # 키워드 추출용
+    project_description_keywords = project_data.get('project_description', '').lower()  # 키워드 추출용
 
     # 우선순위가 높은 source_type 정의
     priority_source_types = ['WORK_HISTORY', 'INDUSTRY_EXP', 'CLIENT_FEEDBACK', 'COMLAB_FEEDBACK', 'OTHER_DETAILS']
@@ -178,12 +195,14 @@ def _get_relevant_text_chunks(interpreter_profile: Dict[str, Any], project_data:
     return "\n\n".join(relevant_chunks_text)
 
 def _construct_llm_prompt(project_data: Dict[str, Any], interpreter_profile: Dict[str, Any]) -> str:
-    """LLM 프롬프트를 구성하는 헬퍼 함수"""# 통역사 프로필 텍스트 선별
+    """LLM 프롬프트를 구성하는 헬퍼 함수"""
     selected_interpreter_text = _get_relevant_text_chunks(interpreter_profile, project_data)
 
     # 결측치 처리 지침
-    missing_value_instruction = "제공된 통역사 프로필 데이터 중 점수나 수치 정보가 없는 경우(결측치)에는 해당 항목을 0점으로 간주하여 평가에 반영하세요."# 경력 평가 지침
-    experience_instruction = "통역사의 경력을 평가할 때는 프로젝트의 연도를 먼저 최신 순으로 고려하고, 연도가 동일할 경우 월을 참고하여 최신 경력에 가점을 부여하세요. 연도나 월 정보가 없는 경력은 동일한 점수로 간주하세요."# LLM 프롬프트 본문
+    missing_value_instruction = "제공된 통역사 프로필 데이터 중 점수나 수치 정보가 없는 경우(결측치)에는 해당 항목을 0점으로 간주하여 평가에 반영하세요."
+    # 경력 평가 지침
+    experience_instruction = "통역사의 경력을 평가할 때는 프로젝트의 연도를 먼저 최신 순으로 고려하고, 연도가 동일할 경우 월을 참고하여 최신 경력에 가점을 부여하세요. 연도나 월 정보가 없는 경력은 동일한 점수로 간주하세요."
+    # LLM 프롬프트 본문
     prompt = f"""당신은 통역사 평가 전문가 시스템입니다. 주어진 통역사 프로필과 프로젝트 요구사항을 바탕으로 통역사의 적합도를 평가해야 합니다. 각 평가 항목에 대해 0-100점 사이의 점수를 부여하고, 최종 종합 점수를 산출하여 JSON 객체로 응답하세요.
 
 ---
@@ -246,10 +265,12 @@ def _construct_llm_prompt(project_data: Dict[str, Any], interpreter_profile: Dic
   "final_overall_score": [0-100]
 }
 ```
-"""return prompt
+"""
+    return prompt
 
 def _get_embedding_from_faiss(faiss_index, interpreter_id: str, interpreter_faiss_map: Dict[str, int]) -> Optional[np.ndarray]:
-    """FAISS 인덱스에서 특정 통역사의 임베딩을 가져오는 헬퍼 함수"""faiss_id = interpreter_faiss_map.get(interpreter_id)
+    """FAISS 인덱스에서 특정 통역사의 임베딩을 가져오는 헬퍼 함수"""
+    faiss_id = interpreter_faiss_map.get(interpreter_id)
     if faiss_id is None:
         print(f"Error: FAISS ID not found for interpreter {interpreter_id}")
         return None
@@ -265,7 +286,8 @@ def _get_embedding_from_faiss(faiss_index, interpreter_id: str, interpreter_fais
     return np.random.rand(768) # 임의의 벡터 반환
 
 def calculate_cosine_similarity(vec1: np.ndarray, vec2: np.ndarray) -> float:
-    """두 벡터 간의 코사인 유사도를 계산하는 헬퍼 함수"""if np.linalg.norm(vec1) == 0 or np.linalg.norm(vec2) == 0:
+    """두 벡터 간의 코사인 유사도를 계산하는 헬퍼 함수"""
+    if np.linalg.norm(vec1) == 0 or np.linalg.norm(vec2) == 0:
         return 0.0
     return np.dot(vec1, vec2) / (np.linalg.norm(vec1) * np.linalg.norm(vec2))
 
@@ -277,8 +299,8 @@ def filter_and_rank_interpreters(
     embedding_model, # 임베딩 모델 객체 (OllamaEmbeddings)
     llm_client # LLM API 클라이언트 객체 (예: MockLLMClient)
 ) -> List[Dict[str, Any]]:
-    """프로젝트 요구사항에 따라 통역사를 필터링하고 랭킹을 매깁니다.
-    """project_language = project_data.get('project_language', 'N/A')
+    """프로젝트 요구사항에 따라 통역사를 필터링하고 랭킹을 매깁니다."""
+    project_language = project_data.get('project_language', 'N/A')
     industry_sectors = project_data.get('industry_sectors', [])
     required_experience_str = project_data.get('required_experience', 'N/A')
     interpretation_type = project_data.get('interpretation_type', 'N/A')
@@ -294,7 +316,7 @@ def filter_and_rank_interpreters(
         # ...
 
         # 1.2. 언어 필터링
-        if project_language != 'N/A'and project_language not in interpreter_profile.get('languag', ''):
+        if project_language != 'N/A' and project_language not in interpreter_profile.get('languag', ''):
             continue
 
         # 1.3. 산업 분야 필터링 (넓은 범위)
@@ -430,54 +452,57 @@ def filter_and_rank_interpreters(
 # --- 기존 _generate_combined_html_report 등 보고서 생성 함수는 랭킹된 결과를 받아 HTML 생성 ---
 
 class CompactLLMReportGenerator:
-    """LLM 전용 컴팩트 보고서 생성기"""def __init__(self, region_name: str = 'us-east-1'):
+    """LLM 전용 컴팩트 보고서 생성기"""
+    def __init__(self, region_name: str = BEDROCK_REGION):
         self.bedrock = boto3.client(
             service_name='bedrock-runtime',
             region_name=region_name
         )
-        self.model_id = 'us.anthropic.claude-3-5-sonnet-20241022-v2:0'def _invoke_claude(self, prompt: str, max_tokens: int = 4000) -> str:
+        self.model_id = BEDROCK_MODEL_ID
+        self.inference_profile_arn = BEDROCK_INFERENCE_PROFILE_ARN
+
+    def _invoke_claude(self, prompt: str, max_tokens: int = 4000) -> str:
         try:
             body = json.dumps({
                 "anthropic_version": "bedrock-2023-05-31",
                 "max_tokens": max_tokens,
                 "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.3,
-                "top_p": 0.9
+                "temperature": 0.3
             })
-            
-            response = self.bedrock.invoke_model(
-                body=body,
-                modelId=self.model_id,
-                accept='application/json',
-                contentType='application/json')
-            
+
+            request_kwargs = {
+                "body": body,
+                "accept": 'application/json',
+                "contentType": 'application/json',
+                "modelId": self.model_id
+            }
+
+            if BEDROCK_GUARDRAIL_ID and BEDROCK_GUARDRAIL_VERSION:
+                request_kwargs["guardrailIdentifier"] = BEDROCK_GUARDRAIL_ID
+                request_kwargs["guardrailVersion"] = BEDROCK_GUARDRAIL_VERSION
+
+            response = self.bedrock.invoke_model(**request_kwargs)
+
             response_body = json.loads(response.get('body').read())
             return response_body['content'][0]['text']
-            
+
         except Exception as e:
             print(f"Bedrock 호출 오류: {e}")
-            return "평가 생성 중 오류가 발생했습니다."def load_interpreter_data(self, interpreter_name: str) -> Optional[Dict[str, Any]]:
-        """통역사 데이터 로드 (DB에서)
-        
-        Args:
-            interpreter_name: 통역사 이름
-            
-        Returns:
-            통역사 정보 딕셔너리 또는 None
-        """all_interpreters = get_all_interpreters_from_db()
+            return "평가 생성 중 오류가 발생했습니다."
+
+    def load_interpreter_data(self, interpreter_name: str) -> Optional[Dict[str, Any]]:
+        """통역사 데이터 로드 (DB에서)"""
+        all_interpreters = get_all_interpreters_from_db()
         interpreter_data = next((inter for inter in all_interpreters if inter['name'] == interpreter_name), None)
-        
+
         if not interpreter_data:
             print(f"Error: Interpreter '{interpreter_name}'not found in the database.")
             return None
 
         # 이력서 데이터 로드 (이력서가 별도 파일로 관리된다고 가정)
         # TODO: 이력서 데이터도 DB에서 관리되도록 변경 필요
-        resume_content = "이력서 정보 없음"# try:
-        #     with open('resume.md', 'r', encoding='utf-8') as f:
-        #         resume_content = f.read()
-        # except FileNotFoundError:
-        #     pass # resume.md not found, use default "이력서 정보 없음"# DB에서 가져온 데이터를 기반으로 필요한 필드 구성
+        resume_content = "이력서 정보 없음"
+
         return {
             'name': interpreter_data.get('name'),
             'education': interpreter_data.get('education'),
@@ -493,14 +518,12 @@ class CompactLLMReportGenerator:
             'teaching_experience': interpreter_data.get('teaching_experience', 'N/A'),
             'primary_specializations': interpreter_data.get('primary_specializations', 'N/A'),
             'languages': interpreter_data.get('languages', 'N/A'),
-            'resume': resume_content[:2000] # Placeholder for resume, assuming it's not in DB yet
+            'resume': resume_content[:2000]  # Placeholder for resume, assuming it's not in DB yet
         }
     
     def generate_llm_report(self, interpreter_name: str, is_primary: bool = True) -> Dict[str, Any]:
-        # 데이터 로드
         data = self.load_interpreter_data(interpreter_name)
-        
-        # 종합 평가 프롬프트 (수정하여 순위 정보 추가)
+
         comprehensive_prompt = f"""당신은 통역사 평가 전문가입니다. 다음 정보를 바탕으로 {interpreter_name} 통역사에 대한 완전한 평가 보고서를 작성해주세요.
 이 통역사는 {'1순위'if is_primary else '2순위'} 추천 인력으로 평가됩니다.
 
@@ -558,9 +581,9 @@ class CompactLLMReportGenerator:
 종합 점수: _점
 
 마지막으로 한 번 더 강조합니다: 어떠한 마크다운 형식(#, ##)도 사용하지 마세요. 섹션 제목은 단순 텍스트로만 작성하고 그 뒤에 내용이 바로 이어지게 해주세요.
-"""llm_response = self._invoke_claude(comprehensive_prompt, max_tokens=6000)
+"""
+        llm_response = self._invoke_claude(comprehensive_prompt, max_tokens=6000)
 
-        # 개요 요약 프롬프트 추가
         summary_prompt = f"""다음 통역사 정보를 바탕으로 노바티스 알츠하이머 신약 출시 기자회견을 위한 간결한 개요 문장 3줄만 작성해주세요.
 아래 양식을 반드시 지켜주세요:
 
@@ -576,10 +599,9 @@ class CompactLLMReportGenerator:
 - 현장 평가: {data['field_rating']}
 - 전문 분야: {data['specialties']}
 - 주요 키워드: {data['keywords']}
-"""# 개요 요약 생성 (LLM 호출)
+"""
         llm_summary = self._invoke_claude(summary_prompt, max_tokens=500)
-        
-        # 결과 구성
+
         result = {
             'metadata': {
                 'interpreter_name': interpreter_name,
@@ -592,25 +614,19 @@ class CompactLLMReportGenerator:
             'llm_summary': llm_summary,
             'generation_time': datetime.now().strftime('%Y년 %m월 %d일 %H:%M:%S')
         }
-        
+
         return result
     
     def extract_scores_from_llm(self, llm_response: str) -> Dict[str, int]:
-        """LLM 응답에서 점수 추출 
-        
-        Args:
-            llm_response: LLM 응답 텍스트
-            
-        Returns:
-            점수 딕셔너리
-        """scores = {
+        """LLM 응답에서 점수 추출."""
+        scores = {
             'technical_expertise': 70,
-            'language_proficiency': 75, 
+            'language_proficiency': 75,
             'client_satisfaction': 80,
             'field_response': 75,
             'project_fit': 80,
             'overall_score': 75
-        } # fallback 시 점수 하드코딩
+        }  # fallback 시 점수 하드코딩
         
         # LLM 응답에서 점수 패턴 찾기
         patterns = {
@@ -631,13 +647,8 @@ class CompactLLMReportGenerator:
         return scores
 
     def save_to_html(self, primary_report_data: Dict[str, Any], secondary_report_data: Dict[str, Any], output_file: str) -> None:
-        """두 개의 통역사 보고서를 HTML 파일로 저장 (레이더 차트 포함)
-        
-        Args:
-            primary_report_data: 1순위 통역사 보고서 데이터
-            secondary_report_data: 2순위 통역사 보고서 데이터
-            output_file: 출력 파일명
-        """primary_metadata = primary_report_data['metadata']
+        """두 개의 통역사 보고서를 HTML 파일로 저장 (레이더 차트 포함)"""
+        primary_metadata = primary_report_data['metadata']
         secondary_metadata = secondary_report_data['metadata']
         
         # LLM 응답에서 점수 추출
@@ -1111,17 +1122,13 @@ class CompactLLMReportGenerator:
         }});
     </script>
 </body>
-</html>"""with open(output_file, 'w', encoding='utf-8') as f:
+</html>"""
+        with open(output_file, 'w', encoding='utf-8') as f:
             f.write(html_content)
 
     def save_to_markdown(self, primary_report_data: Dict[str, Any], secondary_report_data: Dict[str, Any], output_file: str) -> None:
-        """두 개의 통역사 보고서를 마크다운 파일로 저장
-        
-        Args:
-            primary_report_data: 1순위 통역사 보고서 데이터
-            secondary_report_data: 2순위 통역사 보고서 데이터
-            output_file: 출력 파일명
-        """primary_metadata = primary_report_data['metadata']
+        """두 개의 통역사 보고서를 마크다운 파일로 저장"""
+        primary_metadata = primary_report_data['metadata']
         secondary_metadata = secondary_report_data['metadata']
         
         markdown_content = f"""# 통역사 LLM 평가 순위 보고서
@@ -1160,7 +1167,8 @@ class CompactLLMReportGenerator:
 - **AI 모델**: Bedrock Claude Sonnet 3.5
 
 > 이 보고서는 AWS Bedrock Claude Sonnet 3.5을 활용하여 완전 자동 생성된 AI 평가입니다.
-"""with open(output_file, 'w', encoding='utf-8') as f:
+"""
+        with open(output_file, 'w', encoding='utf-8') as f:
             f.write(markdown_content)
     
     def generate_recommendation_report(
@@ -1170,18 +1178,8 @@ class CompactLLMReportGenerator:
         required_personnel_count: int,
         project_description: str,
         output_format: str = 'html') -> str:
-        """프로젝트 요구사항에 따라 통역사를 필터링, 순위화하고 추천 보고서를 생성합니다.
-
-        Args:
-            project_language: 프로젝트 언어 쌍.
-            industry_sectors: 프로젝트 산업 분야 리스트 (최대 3개).
-            required_personnel_count: 필요한 통역사 수.
-            project_description: 프로젝트 상세 설명 (임베딩용).
-            output_format: 출력 형식 ('html'또는 'markdown').
-
-        Returns:
-            생성된 보고서 내용 (HTML 또는 Markdown 문자열).
-        """print("통역사 필터링 및 순위화 시작...")
+        """프로젝트 요구사항에 따라 통역사를 필터링, 순위화하고 추천 보고서를 생성합니다."""
+        print("통역사 필터링 및 순위화 시작...")
         ranked_interpreters = filter_and_rank_interpreters(
             project_language,
             industry_sectors,
@@ -1190,7 +1188,8 @@ class CompactLLMReportGenerator:
         )
 
         if not ranked_interpreters:
-            return "<!-- No interpreters found for the given criteria. -->"print(f"총 {len(ranked_interpreters)}명의 통역사 추천 보고서 생성 시작...")
+            return "<!-- No interpreters found for the given criteria. -->"
+        print(f"총 {len(ranked_interpreters)}명의 통역사 추천 보고서 생성 시작...")
         
         all_reports = []
         for i, interpreter_data in enumerate(ranked_interpreters):
@@ -1205,9 +1204,11 @@ class CompactLLMReportGenerator:
         elif output_format == 'markdown':
             return self._generate_combined_markdown_report(all_reports, project_description)
         else:
-            return "Invalid output format specified."def _generate_combined_html_report(self, reports: List[Dict[str, Any]], project_description: str) -> str:
-        """여러 통역사 보고서를 하나의 HTML 파일로 통합합니다.
-        """color_palette = [
+            return "Invalid output format specified."
+
+    def _generate_combined_html_report(self, reports: List[Dict[str, Any]], project_description: str) -> str:
+        """여러 통역사 보고서를 하나의 HTML 파일로 통합합니다."""
+        color_palette = [
             ("rgba(85, 132, 255, 0.22)", "#5584FF"),
             ("rgba(244, 186, 26, 0.28)", "#F4BA1A"),
             ("rgba(34, 197, 94, 0.25)", "#22C55E"),
@@ -1380,12 +1381,12 @@ class CompactLLMReportGenerator:
         </div>
     </div>
 </body>
-</html>""")
+    </html>""")
         return "".join(html_parts)
 
     def _generate_combined_markdown_report(self, reports: List[Dict[str, Any]], project_description: str) -> str:
-        """여러 통역사 보고서를 하나의 Markdown 문자열로 통합합니다.
-        """markdown_parts = []
+        """여러 통역사 보고서를 하나의 Markdown 문자열로 통합합니다."""
+        markdown_parts = []
         markdown_parts.append(f"# 핵심인력 추천 보고서\n\n")
         markdown_parts.append(f"**프로젝트**: {project_description}\n")
         markdown_parts.append(f"**생성일시**: {datetime.now().strftime('%Y년 %m월 %d일 %H:%M:%S')}\n")

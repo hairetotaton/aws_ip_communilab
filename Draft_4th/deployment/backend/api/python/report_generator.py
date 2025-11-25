@@ -8,19 +8,11 @@ import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from html import escape
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import boto3
-
-# Determine the base path for prompts relative to the current file
-PROMPT_DIR = Path(__file__).parent.parent / "prompts"
-
-def _load_prompt_template(filename: str) -> str:
-    """Loads a prompt template from the prompts directory."""
-    filepath = PROMPT_DIR / filename
-    with open(filepath, "r", encoding="utf-8") as f:
-        return f.read()
 
 BEDROCK_REGION = os.getenv("BEDROCK_REGION", "us-east-1")
 BEDROCK_MODEL_ID = os.getenv(
@@ -28,10 +20,13 @@ BEDROCK_MODEL_ID = os.getenv(
     os.getenv("BEDROCK_MODEL_ID", "arn:aws:bedrock:us-east-1:602229900482:inference-profile/us.anthropic.claude-sonnet-4-20250514-v1:0"),
 )
 BEDROCK_INFERENCE_PROFILE_ARN = os.getenv("BEDROCK_INFERENCE_PROFILE_ARN", BEDROCK_MODEL_ID if BEDROCK_MODEL_ID.startswith("arn:") else "")
+BEDROCK_GUARDRAIL_ID = os.getenv("BEDROCK_GUARDRAIL_ID")
+BEDROCK_GUARDRAIL_VERSION = os.getenv("BEDROCK_GUARDRAIL_VERSION")
 BEDROCK_ENABLED = os.getenv("ENABLE_BEDROCK", "true").lower() not in {"false", "0", "off"}
 BEDROCK_MAX_TOKENS = int(os.getenv("REPORT_LLM_MAX_TOKENS", "2000"))
 BEDROCK_TEMPERATURE = float(os.getenv("REPORT_LLM_TEMPERATURE", "0.2"))
 BEDROCK_TOP_P = float(os.getenv("REPORT_LLM_TOP_P", "0.9"))
+PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
 _bedrock_client = None
 
@@ -59,10 +54,18 @@ METRIC_LABELS = {
     "targetFit": "타깃업계평가",
 }
 
+@lru_cache(maxsize=None)
+def _load_prompt_template(filename: str) -> str:
+    template_path = PROMPTS_DIR / filename
+    try:
+        return template_path.read_text(encoding="utf-8").strip()
+    except OSError as error:
+        print(f"[Report Generator] failed to load prompt template '{template_path}': {error}", file=sys.stderr)
+        return ""
+
+
 OVERVIEW_PROMPT_TEMPLATE = _load_prompt_template("overview_prompt_template.md")
-
 COMPREHENSIVE_OVERVIEW_PROMPT_TEMPLATE = _load_prompt_template("comprehensive_overview_prompt_template.md")
-
 EVALUATION_PROMPT_TEMPLATE = _load_prompt_template("evaluation_prompt_template.md")
 
 
@@ -83,24 +86,26 @@ def _invoke_bedrock(prompt: str, max_tokens: int = BEDROCK_MAX_TOKENS) -> Option
     if client is None:
         return None
     try:
+        sampling_params: Dict[str, Any] = {
+            "anthropic_version": "bedrock-2023-05-31",
+            "max_tokens": max_tokens,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        sampling_params["temperature"] = BEDROCK_TEMPERATURE
+        # Avoid sending both temperature and top_p together for models that disallow it.
+        if BEDROCK_TEMPERATURE == 0 and 0.0 <= BEDROCK_TOP_P <= 1.0:
+            sampling_params["top_p"] = BEDROCK_TOP_P
+
         request_kwargs = {
             "accept": "application/json",
             "contentType": "application/json",
-            "body": json.dumps(
-                {
-                    "anthropic_version": "bedrock-2023-05-31",
-                    "max_tokens": max_tokens,
-                    "temperature": BEDROCK_TEMPERATURE,
-                    "top_p": BEDROCK_TOP_P,
-                    "messages": [{"role": "user", "content": prompt}],
-                }
-            ),
+            "modelId": BEDROCK_MODEL_ID,
+            "body": json.dumps(sampling_params),
         }
 
-        if BEDROCK_INFERENCE_PROFILE_ARN:
-            request_kwargs["inferenceProfileArn"] = BEDROCK_INFERENCE_PROFILE_ARN
-        else:
-            request_kwargs["modelId"] = BEDROCK_MODEL_ID
+        if BEDROCK_GUARDRAIL_ID and BEDROCK_GUARDRAIL_VERSION:
+            request_kwargs["guardrailIdentifier"] = BEDROCK_GUARDRAIL_ID
+            request_kwargs["guardrailVersion"] = BEDROCK_GUARDRAIL_VERSION
 
         response = client.invoke_model(**request_kwargs)
         payload = json.loads(response.get("body").read())

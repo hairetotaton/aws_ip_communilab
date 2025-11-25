@@ -434,6 +434,7 @@ router.post('/', async (req, res) => {
             reportMs: reportDurationMs
           },
           htmlRetrieved: false,
+          htmlRetrieved: false,
           docxRetrieved: false,
           pdfRetrieved: false
         });

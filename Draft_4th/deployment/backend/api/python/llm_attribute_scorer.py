@@ -6,56 +6,75 @@ import json
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Dict
 
 import boto3
 
-MODEL_ID = os.getenv("BEDROCK_SCORER_MODEL_ID", os.getenv("BEDROCK_MODEL_ID", "us.anthropic.claude-3-5-sonnet-20241022-v2:0"))
-REGION = os.getenv("BEDROCK_REGION", "us-east-1")
+BEDROCK_MODEL_ID = os.getenv(
+    "BEDROCK_SCORER_MODEL_ID",
+    os.getenv("BEDROCK_MODEL_ID", "us.anthropic.claude-3-5-sonnet-20241022-v2:0"),
+)
+BEDROCK_REGION = os.getenv("BEDROCK_REGION", "us-east-1")
+BEDROCK_INFERENCE_PROFILE_ARN = os.getenv(
+    "BEDROCK_INFERENCE_PROFILE_ARN",
+    BEDROCK_MODEL_ID if BEDROCK_MODEL_ID.startswith("arn:") else "",
+)
+BEDROCK_GUARDRAIL_ID = os.getenv("BEDROCK_GUARDRAIL_ID")
+BEDROCK_GUARDRAIL_VERSION = os.getenv("BEDROCK_GUARDRAIL_VERSION")
 MAX_TOKENS = int(os.getenv("LLM_SCORER_MAX_TOKENS", "20000"))
-TEMPERATURE = float(os.getenv("LLM_SCORER_TEMPERATURE", "0"))
+TEMPERATURE = float(os.getenv("LLM_SCORER_TEMPERATURE", "0.2"))
 TOP_P = float(os.getenv("LLM_SCORER_TOP_P", "0.9"))
 
-bedrock = boto3.client("bedrock-runtime", region_name=REGION)
+bedrock = boto3.client("bedrock-runtime", region_name=BEDROCK_REGION)
 
-import os
-from pathlib import Path
+PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
-# Determine the base path for prompts relative to the current file
-PROMPT_DIR = Path(__file__).parent.parent / "prompts"
 
+@lru_cache(maxsize=None)
 def _load_prompt_template(filename: str) -> str:
-    """Loads a prompt template from the prompts directory."""
-    filepath = PROMPT_DIR / filename
-    with open(filepath, "r", encoding="utf-8") as f:
-        return f.read()
-
-INSTRUCTION_PREFIX = _load_prompt_template("attribute_scorer_instruction.md")
-
+    template_path = PROMPTS_DIR / filename
+    try:
+        return template_path.read_text(encoding="utf-8").strip()
+    except OSError as error:
+        print(f"[LLM Attribute Scorer] failed to load prompt template '{template_path}': {error}", file=sys.stderr)
+        return ""
 
 
 def _invoke_llm(prompt: str) -> str:
-    body = json.dumps(
-        {
-            "anthropic_version": "bedrock-2023-05-31",
-            "max_tokens": MAX_TOKENS,
-            "temperature": TEMPERATURE,
-            "top_p": TOP_P,
-            "messages": [
-                {
-                    "role": "user",
-                    "content": prompt,
-                }
-            ],
-        }
-    )
+    temperature = max(0.0, min(1.0, TEMPERATURE))
+    top_p = max(0.0, min(1.0, TOP_P))
 
-    response = bedrock.invoke_model(
-        modelId=MODEL_ID,
-        contentType="application/json",
-        accept="application/json",
-        body=body,
-    )
+    sampling_params: Dict[str, Any] = {
+        "anthropic_version": "bedrock-2023-05-31",
+        "max_tokens": MAX_TOKENS,
+        "messages": [
+            {
+                "role": "user",
+                "content": prompt,
+            }
+        ],
+    }
+    sampling_params["temperature"] = temperature
+    # Avoid sending both temperature and top_p on models that reject that combination.
+    if temperature == 0 and 0.0 <= top_p <= 1.0:
+        sampling_params["top_p"] = top_p
+
+    body = json.dumps(sampling_params)
+
+    invoke_kwargs = {
+        "contentType": "application/json",
+        "accept": "application/json",
+        "modelId": BEDROCK_MODEL_ID,
+        "body": body,
+    }
+
+    if BEDROCK_GUARDRAIL_ID and BEDROCK_GUARDRAIL_VERSION:
+        invoke_kwargs["guardrailIdentifier"] = BEDROCK_GUARDRAIL_ID
+        invoke_kwargs["guardrailVersion"] = BEDROCK_GUARDRAIL_VERSION
+
+    response = bedrock.invoke_model(**invoke_kwargs)
     payload = json.loads(response.get("body").read())
     content = payload.get("content") or []
     if not content:
@@ -65,6 +84,7 @@ def _invoke_llm(prompt: str) -> str:
 
 
 def _build_prompt(project: Dict[str, Any], interpreter: Dict[str, Any]) -> str:
+    instruction_prefix = _load_prompt_template("attribute_scorer_instruction.md")
     payload = {
         "project_requirements": {
             "event_type": project.get("eventType"),
@@ -100,7 +120,7 @@ def _build_prompt(project: Dict[str, Any], interpreter: Dict[str, Any]) -> str:
         }
     }
 
-    return f"{INSTRUCTION_PREFIX}\n\n[입력 데이터]\n{json.dumps(payload, ensure_ascii=False, indent=2)}"
+    return f"{instruction_prefix}\n\n[입력 데이터]\n{json.dumps(payload, ensure_ascii=False, indent=2)}"
 
 
 def _extract_json(text: str) -> Dict[str, Any]:

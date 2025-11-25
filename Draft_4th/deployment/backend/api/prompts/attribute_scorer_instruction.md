@@ -43,9 +43,9 @@ JSON만 출력하세요. 형식 예시는 다음과 같습니다.
 }
 
 - explanations 항목은 각 점수의 근거를 1~2문장으로 요약합니다.
-- 정보가 부족하면 "정보 부족"이라고 명시하세요.
+- 제공된 정보가 부족하면 추정하지 말고 "정보 부족"이라고 명시하세요.
 - 부가 설명이나 해설 없이 JSON만 반환하세요.
- - interpreter_profile.flags는 전문성 여부(예: 의료/법무/반도체/국방/정상회담/IT in-house)를 나타냅니다. required_flags가 비어있지 않다면 해당 조건을 충족했는지 평가에 반영하세요.
- - industry_coverage.details에는 각 산업별 project_count가 포함됩니다. 산업 적합성과 경력 점수를 산정할 때 평균 프로젝트 수와 coverageRatio를 참고하세요.
- - work_experience_years는 실제 연차입니다. 경력 점수에서 반드시 고려하세요.
- - profile_summary에는 work, certification, 기타 요약이 분리되어 있으니 관련 근거를 활용하세요.
+- interpreter_profile.flags는 전문성 여부(예: 의료/법무/반도체/국방/정상회담/IT in-house)를 나타냅니다. required_flags가 비어있지 않다면 해당 조건을 충족했는지 평가에 반영하세요.
+- industry_coverage.details에는 각 산업별 project_count가 포함됩니다. 산업 적합성과 경력 점수를 산정할 때 평균 프로젝트 수와 coverageRatio를 참고하세요.
+- work_experience_years는 실제 연차입니다. 경력 점수에서 반드시 고려하세요.
+- profile_summary에는 work, certification, 기타 요약이 분리되어 있으니 관련 근거를 활용하세요.

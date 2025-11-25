@@ -19,6 +19,14 @@ BEGIN
   ) THEN
     ALTER TABLE clients DROP CONSTRAINT clients_email_key;
   END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'uq_clients_email'
+      AND conrelid = 'clients'::regclass
+  ) THEN
+    ALTER TABLE clients DROP CONSTRAINT uq_clients_email;
+  END IF;
 END;
 $$;
 

@@ -1,19 +1,19 @@
 const { sendNewClientNotification } = require('../notificationService');
 
-const sesameMock = {
+const mockSesameClient = {
   send: jest.fn().mockResolvedValue({})
 };
 
 jest.mock('@aws-sdk/client-ses', () => {
   return {
-    SESClient: jest.fn().mockImplementation(() => sesameMock),
+    SESClient: jest.fn().mockImplementation(() => mockSesameClient),
     SendEmailCommand: jest.fn().mockImplementation((payload) => payload)
   };
 });
 
 describe('notificationService', () => {
   beforeEach(() => {
-    sesameMock.send.mockClear();
+    mockSesameClient.send.mockClear();
   });
 
   it('sends onboarding notification with expected payload', async () => {
@@ -29,8 +29,8 @@ describe('notificationService', () => {
 
     await sendNewClientNotification(sampleClient);
 
-    expect(sesameMock.send).toHaveBeenCalledTimes(1);
-    const commandArg = sesameMock.send.mock.calls[0][0];
+    expect(mockSesameClient.send).toHaveBeenCalledTimes(1);
+    const commandArg = mockSesameClient.send.mock.calls[0][0];
 
     expect(commandArg.Source).toBe(process.env.ALERT_EMAIL_SENDER);
     expect(commandArg.Destination.ToAddresses).toContain(process.env.ALERT_EMAIL_RECIPIENT);
@@ -42,7 +42,7 @@ describe('notificationService', () => {
     delete process.env.ALERT_EMAIL_SENDER;
 
     await sendNewClientNotification({ name: 'Sample' });
-    expect(sesameMock.send).not.toHaveBeenCalled();
+    expect(mockSesameClient.send).not.toHaveBeenCalled();
 
     process.env.ALERT_EMAIL_SENDER = original;
   });

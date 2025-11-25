@@ -13,15 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     chromium \
     fonts-noto-cjk \
     fonts-noto-color-emoji \
-    libnss3 \
     && rm -rf /var/lib/apt/lists/*
-
-# Puppeteer 설정
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
-ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
-ENV REPORT_PDF_SCALE=0.68
-ENV REPORT_PDF_VIEWPORT_WIDTH=1280
-ENV REPORT_PDF_VIEWPORT_HEIGHT=720
 
 # Python dependencies
 RUN pip3 install --no-cache-dir \
@@ -35,14 +27,18 @@ RUN pip3 install --no-cache-dir \
 
 # 패키지 정보 복사 및 의존성 설치
 COPY package*.json ./
+# Skip Chromium download during npm install; use system Chromium instead.
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 RUN npm ci --only=production && npm cache clean --force
 
 # 소스 코드 복사
 COPY src/ ./src/
 COPY public/ ./public/
 COPY data/ ./data/
-COPY python/ ./python/
 COPY prompts/ ./prompts/
+COPY python/ ./python/
 COPY templates/ ./templates/
 
 # 환경 변수 설정
